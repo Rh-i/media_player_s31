@@ -1,0 +1,46 @@
+# 新产品需求与路由规划（文档阶段）
+
+## 定位
+
+ESP32-S31 多功能音频播放/路由设备：支持本地 SD 卡、外部 I2S 和 USB 音频输入，
+支持蓝牙 A2DP 和 I2S/其他耳放有线输出。
+
+## 源 × 输出矩阵
+
+| 输入源 | 蓝牙 A2DP 输出 | I2S / 其他耳放有线输出 |
+|---|---|---|
+| SD 卡本地播放 | 待实现 | 待实现 |
+| 外部 I2S 输入 | 待实现 | 待实现 |
+| USB 音频输入 | 待实现 | 待实现 |
+
+说明：具体是否支持同时输出、各路径采样率/位深、耳放芯片控制协议和硬件选型，
+留待后续设计阶段确定；当前只记录产品范围。
+
+## 硬件规划参考
+
+- 方屏副机引脚与供电/烧录方案：见 `companion-board-plan.md`。
+- 可交互引脚图：见 `pinout.html`。
+- 已规划的硬件接口包括：
+  - SDIO slot0：GPIO20–25（SD 卡）
+  - I2S0：GPIO48/49/50（外部音频输入）
+  - UART1：GPIO51/52（外部设备通信，可用于耳放控制等）
+  - UART0：GPIO58/59 → CH343P（烧录/日志）
+  - RGB565 方屏、触摸、TCA9555、PMU 等：见副机方案文档
+
+## 从 USBPods 迁入的显示/LVGL 规划要点
+
+以下内容原位于 USBPods 的 review/roadmap 文档，属于本新产品文档范围：
+
+- 屏幕为 RGB565 并行 IOMUX（无 MIPI DSI）。
+- 显存/刷新方案：PSRAM 全帧 RGB565 缓冲；先验证无 bounce 直接 DMA scanout；
+  LVGL heap/资源放 PSRAM；CPU0 低优先级局部脏区刷新。
+- 若必须 bounce，注意 IDF RGB 驱动 EOF ISR 的 PSRAM→内部 memcpy 带宽，
+  以及内部保留块不得挤占音频编码的连续 arena。
+- 具体显存/缓冲方案见 `companion-board-plan.md` 第 8 节。
+
+## 迁移来源与边界
+
+- 迁移自 `Rh-i/usbpods_s31` v1.0.9（USB UAC2 声卡 → 蓝牙 A2DP）。
+- 原 USBPods 工程只保留 USB 声卡功能；本目录承接新的 SD/I2S/USB 播放与
+  I2S/耳放/蓝牙输出产品规划。
+- 当前阶段不包含固件代码，也不修改原 USBPods 的功能。
