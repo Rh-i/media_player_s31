@@ -178,7 +178,7 @@ idf.py -p /dev/serial/by-id/usb-Espressif_USB_JTAG_serial_debug_unit_*-if00 flas
 | M3 USB→有线输出路由 | 未实现；`audio_route_sink_select()` 目前只接受蓝牙 sink，USB 输入还不能送到 I2S1 |
 | 蓝牙/有线切换 | 未实现 |
 | SD 的 WAV / FLAC / MP3 解码 | 未实现；目前只有 ADTS `.aac` 播放路径 |
-| `.m4a` 容器 | 未实现；只支持 ADTS `.aac` |
+| `.m4a` 容器 | 第 13 节已实现 MP4/M4A AAC（ALAC 不支持） |
 | 外部 I2S0 输入路由 | 驱动已有，尚未接到路由层/蓝牙/有线输出，也未做采样率转换 |
 | 旋钮编码器交互 | 只有计数/按键读取，尚未映射音量/切源/切输出/播放控制 |
 | LED 状态指示 | 仍是原 USBPods 彩虹渐变，未区分当前音源/输出/播放状态 |
@@ -252,14 +252,25 @@ idf.py -p /dev/serial/by-id/usb-Espressif_USB_JTAG_serial_debug_unit_*-if00 flas
 - 蓝牙输出：最高 96k/24-bit（LDAC/LHDC）；SBC/AAC/AAC-ELD 走 48k/16-bit
 - 外部 I2S0 输入：通过 UART1 与外部设备通信协调采样率/格式，最高 192k/24-bit
 - SD 卡本地播放：源文件采样率不可改，只能向下重采样适配输出上限，不做向上采样
-- 本地格式计划：AAC（ADTS `.aac` 已实现；`.m4a` 后续）、WAV、MP3、FLAC（24/192 FLAC 仅走有线输出）
+- 本地格式：AAC（ADTS `.aac` 与 `.m4a` 的 AAC 音轨，见第 13 节）、WAV、MP3、FLAC（24/192 FLAC 仅走有线输出）
 
 
 ## 12. SD 全格式播放、24-bit 蓝牙推送与外部 I2S 路由（2026-12-18）
 
-- **解码器**：引入 dr_libs（dr_wav/dr_flac/dr_mp3，Public Domain/MIT-0，见 `LICENSES/dr_libs.txt`），新增 `media_decoder.[ch]`；AAC 仍用 FDK ADTS；统一输出左对齐 S32 PCM，再按目标输出 S16/打包 S24。支持 WAV/FLAC/MP3/AAC(ADTS)；`.m4a` 未支持。
+- **解码器**：引入 dr_libs（dr_wav/dr_flac/dr_mp3，Public Domain/MIT-0，见 `LICENSES/dr_libs.txt`），新增 `media_decoder.[ch]`；AAC 仍用 FDK ADTS；统一输出左对齐 S32 PCM，再按目标输出 S16/打包 S24。支持 WAV/FLAC/MP3/AAC(ADTS)；`.m4a` 已在第 13 节实现。
 - **媒体播放器**：`aac_player.[ch]` 替换为 `media_player.[ch]`；有线 I2S1 按源采样率/位深输出（16/24-bit，最高 192k；FLAC/WAV 24/192 直通），蓝牙通过 `a2dp_source_push_pcm()` 按当前 codec 目标重采样/降位深（最高 96k/24；新增 `a2dp_source_push_pcm_s24()` 与 24-bit 重采样路径）。源采样率 >192k 时拒绝播放。
 - **外部 I2S0 输入路由**：新增 `i2s_input_route.[ch]` 与 CPU0 `i2s_input_task`；I2S0 RX 同时送 I2S1 有线输出和蓝牙 A2DP；新增 `audio_route_bt_push_pcm()`/`audio_route_i2s_*()` 状态门控，避免与 SD 播放抢音源。
 - **UART1 协调协议**：`SET I2S RATE <hz> BITS <16|24> ROLE <master|slave>\n`，外部设备回 `OK` 或 `ERR ...\n`；控制台 `i2s in sync <rate> <16|24> <master|slave> [timeout_ms]`，WebUI 增加“UART 协商并启动”按钮并显示 `I2S_SYNC` 结果；无外部设备时返回 `timeout`。
 - **WebUI**：媒体页支持 `.aac/.wav/.flac/.mp3` 播放、播放器状态（格式、源/输出采样率与位深、帧数、错误、BT 帧数），I2S 输入显示实时路由帧数/错误及 UART 协商结果。
 - **构建/验证**：`idf.py build` 通过；镜像约 2.13 MiB；主机 15 项单测通过；WEBUI JS `node --check` 通过；主机侧用 ffmpeg 生成的 48k/16 WAV、96k/24 FLAC、192k/24 FLAC、44.1k MP3 验证 `media_decoder` 解码帧数/采样率/峰值正确（24-bit FLAC 正确识别为 24-bit）；上板验证：串口连接、`player`/播放缺失文件错误路径、`i2s in sync` 无设备超时路径、192k/24 输出测试音正常（实卡文件播放待插卡）。
+
+
+## 13. 媒体页独占路由、格式策略与 M4A 支持（2026-12-18）
+
+- **独占路由**：`audio_route` 增加 `generation`、有线目标格式（`wired_req_rate/bits`，0=跟随输入）、`audio_route_resolve_wired_format()`（有线只降不升，目标高于输入返回无效并静音提示）、`audio_route_bt_rate_allowed()`（蓝牙仅允许等于/降采样，额外允许 44.1k→48k）。新增控制台 `route stat|src usb|i2s|sd|sink bt|wired|fmt <auto|rate> <auto|16|24>`；`ROUTE` 行包含输入/输出 kHz/bit、请求/有效有线格式、BT/有线策略、USB→有线统计。切源/切输出先停止/释放旧的 producer 再切换，不再同时写蓝牙和有线。
+- **源任务 sink 独占**：`media_player` 按 sink 只推蓝牙或只写 I2S1；蓝牙被策略拒绝时保持节拍并静音；播放结束保持所选 SD 输入（不自动切回 USB）。`i2s_input_route` 同样按 sink 二选一。新增 `pcm_resample.[ch]` 有状态 Q16 立体声重采样/位深转换（S16/S24，24→16 降位深、16→24 填充）。
+- **UAC2→有线 I2S1**：新增 `usb_wired_route.[ch]`；USB ISR 只在 source==USB && sink==WIRED 时有界拷贝入 SPSC 环（不依赖蓝牙 codec/streaming，不重采样）；CPU0 `i2s_input_task` 轮询取环、重采样/转换并写 I2S1；USB 停流/切换时清环停输出；统计 out/drop/underrun/errors。USB→蓝牙回调加入 BT 采样率策略检查。
+- **调度与修复**：SD 播放块 240 帧 + 绝对时间节拍（避免 FDK/解码耗时叠加导致慢放）；FDK-AAC `CAacDecoder_DecodeFrame` 需约 35 KiB 栈，media 任务栈从 24 KiB 增至 48 KiB；此前 M4A/ADTS AAC 在 24 KiB 栈下会触发 Stack protection fault。
+- **M4A/MP4 AAC**：新增 `media_m4a.[ch]` 最小 ISO BMFF 解复用（`moov`/`trak`/`hdlr soun`/`mp4a`/`esds` AudioSpecificConfig，`stsz/stsc/stco/co64` 按 chunk 迭代；拒绝 fragmented/ALAC/加密等）；`aac_decoder_open_raw()` 用 `TT_MP4_RAW` + `aacDecoder_ConfigRaw()`；`media_decoder` 新增 `MEDIA_FMT_M4A` 与 `.m4a` 扩展名，使用 FDK raw 模式按 access unit 解码。`test-audio-aac-256kbps.m4a` 已上板验证播放、蓝牙 tx≈33-34 包/s、drops=0。
+- **WebUI**：媒体页顶部“媒体路由”区：输入选择 UAC2 / I2S+UART / SD，输出选择 蓝牙 A2DP / 有线 I2S，显示输入/输出 kHz/bit、策略告警、降采样/位深转换提示；新增 UAC2 输入卡片与蓝牙 A2DP 输出卡片；I2S+UART 合并为同一面板；有线目标采样率/位深可选（Auto/跟随输入，高于输入采样率的选项禁用并在 firmware 拒绝）；面板 5 个（uac2/sd/i2s_uart/bt/wired）均有手动收起/展开按钮，默认全展开，折叠状态存 `localStorage["usbpods.media.collapsed.v1"]`，轮询/路由变化/状态刷新不会自动更改；修复 pro tab 恢复白名单缺少 `media`；播放按钮支持 `.m4a`。
+- **验证**：上板验证 SD FLAC 24/96、WAV 16/44、MP3、M4A 44.1 播放；SD→BT 96k→48k 降采样、44.1k→48k 例外、24→16/16→24；SD→有线 96k/24 直通、48k/16 降采样、44.1k 16→24 填充、目标高于输入（192k/24、48k/16）拒绝静音；USB→有线 48k/16 直通、16k/16 降采样、96k/24 目标拒绝；I2S 输入切源/切 sink 状态；主机 20 项单测与 JS 语法检查通过。

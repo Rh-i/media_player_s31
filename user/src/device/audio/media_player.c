@@ -1,10 +1,10 @@
 /**
  * @file media_player.c
- * @brief SD 本地文件播放：AAC/WAV/FLAC/MP3 -> I2S1（最高 192k/24）和蓝牙 A2DP。
+ * @brief SD 本地文件播放：AAC(ADTS)/M4A/WAV/FLAC/MP3 -> 所选 sink（I2S1 或蓝牙）。
  *
- * 输出策略：
- * - 有线 I2S1：按源采样率/位深直通（<=192k/24；16-bit 源输出 16-bit，>16-bit 输出 24-bit）
- * - 蓝牙：交给 BT 管线按当前 codec 目标采样率/位深重采样和降位深（最高 96k/24）
+ * 输出策略（由 audio_route 独占 sink 门控）：
+ * - 有线 I2S1：按 audio_route 有线目标格式重采样/转换；目标采样率 > 输入时无效/静音（不升采样）；位深 24→16 降、16→24 填充；最高 192k/24
+ * - 蓝牙：交给 BT 管线按当前 codec 目标格式处理；只降不升，唯一例外 44.1k→48k
  * - 源采样率 >192k 目前拒绝播放（FLAC/WAV 常见上限 192k）
  */
 
@@ -20,11 +20,14 @@
 #include "device/audio/i2s_input_route.h"
 #include "device/audio/i2s_out.h"
 #include "device/audio/media_decoder.h"
+#include "device/audio/pcm_resample.h"
+#include "device/audio/usb_wired_route.h"
 #include "device/bt/btstack_avdtp_source.h"
 #include "service/log/usbpods_log.h"
 
 #include "esp_heap_caps.h"
 #include "esp_log.h"
+#include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/queue.h"
 #include "freertos/task.h"
@@ -32,6 +35,7 @@
 static const char *TAG = "media_player";
 
 #define MEDIA_CHUNK_FRAMES  240U
+#define MEDIA_OUT_CAP_FRAMES 512U
 #define MEDIA_I2S_TIMEOUT_MS 500U
 #define MEDIA_CMD_QUEUE_DEPTH 4U
 
@@ -50,6 +54,13 @@ static _Atomic bool        s_stop_req;
 static portMUX_TYPE        s_stats_mux = portMUX_INITIALIZER_UNLOCKED;
 static media_player_stats_t s_stats;
 
+typedef struct {
+    bool     started;
+    int64_t  start_us;
+    uint64_t elapsed_us;
+    uint64_t frac;
+} media_pace_t;
+
 static void *media_alloc(size_t size)
 {
     void *p = heap_caps_malloc(size, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
@@ -57,6 +68,31 @@ static void *media_alloc(size_t size)
         p = malloc(size);
     }
     return p;
+}
+
+/* 非阻塞输出（蓝牙/无效有线目标）按源采样率绝对时间节拍：
+   以开始播放时间为锚点累计帧时长，睡眠剩余时间，避免把解码耗时叠加上去
+   导致整体变慢；44.1k 等非整数 ms 块也不会累计漂移。 */
+static void media_pace(media_pace_t *p, size_t frames, uint32_t rate)
+{
+    if (p == NULL || rate == 0U || frames == 0U) {
+        return;
+    }
+    if (!p->started) {
+        p->started = true;
+        p->start_us = esp_timer_get_time();
+        p->elapsed_us = 0U;
+        p->frac = 0U;
+    }
+    const uint64_t num = (uint64_t)frames * 1000000ULL + p->frac;
+    p->elapsed_us += num / rate;
+    p->frac = num % rate;
+    const int64_t deadline = p->start_us + (int64_t)p->elapsed_us;
+    const int64_t now = esp_timer_get_time();
+    int64_t remain = deadline - now;
+    if (remain >= 1000) {
+        vTaskDelay(pdMS_TO_TICKS((uint32_t)(remain / 1000)));
+    }
 }
 
 static void stats_update(bool active, bool playing, bool i2s_running)
@@ -174,10 +210,12 @@ static void media_player_play_path(const char *path)
     media_decoder_get_info(dec, &info);
 
     int32_t *pcm_s32 = (int32_t *)media_alloc(sizeof(int32_t) * MEDIA_CHUNK_FRAMES * 2U);
-    void *out_buf = media_alloc((size_t)MEDIA_CHUNK_FRAMES * 6U);
-    if (pcm_s32 == NULL || out_buf == NULL) {
+    uint8_t *src_buf = (uint8_t *)media_alloc((size_t)MEDIA_CHUNK_FRAMES * 6U);
+    uint8_t *out_buf = (uint8_t *)media_alloc((size_t)MEDIA_OUT_CAP_FRAMES * 6U);
+    if (pcm_s32 == NULL || src_buf == NULL || out_buf == NULL) {
         ESP_LOGE(TAG, "buffer allocation failed");
         free(pcm_s32);
+        free(src_buf);
         free(out_buf);
         media_decoder_close(dec);
         stats_note_error(false);
@@ -191,10 +229,13 @@ static void media_player_play_path(const char *path)
     if (i2s_in_is_running()) {
         i2s_in_stop();
     }
+    usb_wired_route_clear();
     audio_route_source_select(AUDIO_ROUTE_SOURCE_SD);
     audio_route_sd_set_playing(true);
     a2dp_source_push_pcm_reset();
-    usbpods_source_stream_start();
+    if (audio_route_sink() == AUDIO_ROUTE_SINK_BT) {
+        usbpods_source_stream_start();
+    }
 
     stats_reset_play((uint8_t)info.format);
     ESP_LOGI(TAG, "play %s (%s %lu Hz %u-bit)", path,
@@ -206,8 +247,13 @@ static void media_player_play_path(const char *path)
     uint32_t i2s_rate = 0U;
     uint32_t i2s_bits = 0U;
     bool rate_rejected = false;
+    pcm_resampler_t wired_rs;
+    pcm_resampler_reset(&wired_rs);
+    media_pace_t pace;
+    memset(&pace, 0, sizeof(pace));
 
     while (!atomic_load(&s_stop_req)) {
+        const uint32_t gen_start = audio_route_generation();
         size_t frames = 0U;
         media_stream_info_t chunk_info = info;
         const int rc = media_decoder_read_s32(dec, pcm_s32, MEDIA_CHUNK_FRAMES,
@@ -224,6 +270,10 @@ static void media_player_play_path(const char *path)
         }
         info = chunk_info;
 
+        if (audio_route_generation() != gen_start || audio_route_source() != AUDIO_ROUTE_SOURCE_SD) {
+            continue;
+        }
+
         if (info.sample_rate > 192000U) {
             ESP_LOGE(TAG, "source rate %lu > 192000 unsupported",
                      (unsigned long)info.sample_rate);
@@ -231,47 +281,96 @@ static void media_player_play_path(const char *path)
             rate_rejected = true;
             break;
         }
-        const uint32_t out_bits = (info.bits_per_sample > 16U) ? 24U : 16U;
-        const uint32_t out_rate = info.sample_rate;
+        const uint8_t src_bits = (info.bits_per_sample > 16U) ? 24U : 16U;
+        const audio_route_sink_t sink = audio_route_sink();
 
-        if (!i2s_started || out_rate != i2s_rate || out_bits != i2s_bits) {
-            if (i2s_out_start(out_rate, (uint8_t)out_bits)) {
+        if (sink == AUDIO_ROUTE_SINK_BT) {
+            if (i2s_started) {
+                i2s_out_stop();
+                i2s_started = false;
+                i2s_rate = 0U;
+                i2s_bits = 0U;
+            }
+            if (src_bits == 24U) {
+                media_pcm_s32_to_s24_le(pcm_s32, out_buf, frames);
+            } else {
+                media_pcm_s32_to_s16(pcm_s32, (int16_t *)(void *)out_buf, frames);
+            }
+            const bool bt_ok = audio_route_bt_push_pcm(out_buf, frames, info.sample_rate, src_bits);
+            media_pace(&pace, frames, info.sample_rate);
+            stats_note_chunk(&info, frames, 0U, 0U, false, bt_ok);
+            continue;
+        }
+
+        /* 有线输出：解析目标格式（高于源时无效，静音不升采样）。 */
+        uint32_t target_rate = 0U;
+        uint8_t target_bits = 0U;
+        if (!audio_route_resolve_wired_format(info.sample_rate, info.bits_per_sample,
+                                              &target_rate, &target_bits)) {
+            if (i2s_started) {
+                i2s_out_stop();
+                i2s_started = false;
+            }
+            media_pace(&pace, frames, info.sample_rate);
+            stats_note_chunk(&info, frames, 0U, 0U, false, false);
+            continue;
+        }
+
+        if (!i2s_started || target_rate != i2s_rate || target_bits != i2s_bits) {
+            if (i2s_started) {
+                i2s_out_stop();
+                i2s_started = false;
+            }
+            if (i2s_out_start(target_rate, target_bits)) {
                 i2s_started = true;
-                i2s_rate = out_rate;
-                i2s_bits = out_bits;
+                i2s_rate = target_rate;
+                i2s_bits = target_bits;
+                pcm_resampler_reset(&wired_rs);
             } else {
                 i2s_started = false;
-                ESP_LOGW(TAG, "i2s start failed at %lu Hz/%lu-bit",
-                         (unsigned long)out_rate, (unsigned long)out_bits);
+                ESP_LOGW(TAG, "i2s start failed at %lu Hz/%u-bit",
+                         (unsigned long)target_rate, (unsigned)target_bits);
             }
         }
 
-        if (out_bits == 24U) {
-            media_pcm_s32_to_s24_le(pcm_s32, (uint8_t *)out_buf, frames);
+        if (src_bits == 24U) {
+            media_pcm_s32_to_s24_le(pcm_s32, src_buf, frames);
         } else {
-            media_pcm_s32_to_s16(pcm_s32, (int16_t *)out_buf, frames);
+            media_pcm_s32_to_s16(pcm_s32, (int16_t *)(void *)src_buf, frames);
         }
+        const size_t out_frame_bytes = (target_bits == 24U) ? 6U : 4U;
+        const size_t out_cap_frames = ((size_t)MEDIA_OUT_CAP_FRAMES * 6U) / out_frame_bytes;
+        const size_t out_frames = pcm_resampler_process(
+            &wired_rs, src_buf, frames, src_bits,
+            info.sample_rate, target_rate,
+            out_buf, target_bits, out_cap_frames);
 
-        const bool bt_ok = audio_route_bt_push_pcm(out_buf, frames, out_rate, (uint8_t)out_bits);
-
-        if (i2s_started) {
+        if (audio_route_generation() != gen_start ||
+            audio_route_source() != AUDIO_ROUTE_SOURCE_SD ||
+            audio_route_sink() != AUDIO_ROUTE_SINK_WIRED) {
+            pcm_resampler_reset(&wired_rs);
+            continue;
+        }
+        if (i2s_started && out_frames > 0U) {
             bool ok;
-            if (out_bits == 24U) {
-                ok = i2s_out_write_s24((const uint8_t *)out_buf, frames, MEDIA_I2S_TIMEOUT_MS);
+            if (target_bits == 24U) {
+                ok = i2s_out_write_s24(out_buf, out_frames, MEDIA_I2S_TIMEOUT_MS);
             } else {
-                ok = i2s_out_write_s16((const int16_t *)out_buf, frames, MEDIA_I2S_TIMEOUT_MS);
+                ok = i2s_out_write_s16((const int16_t *)(const void *)out_buf, out_frames,
+                                       MEDIA_I2S_TIMEOUT_MS);
             }
             if (!ok) {
                 stats_note_error(true);
                 i2s_out_stop();
                 i2s_started = false;
             }
-        } else {
-            uint32_t ms = (uint32_t)((frames * 1000U) / out_rate);
-            if (ms == 0U) ms = 1U;
-            vTaskDelay(pdMS_TO_TICKS(ms));
+        } else if (!i2s_started) {
+            media_pace(&pace, frames, info.sample_rate);
         }
-        stats_note_chunk(&info, frames, i2s_rate, i2s_bits, i2s_started, bt_ok);
+        stats_note_chunk(&info, frames,
+                         i2s_started ? i2s_rate : 0U,
+                         i2s_started ? i2s_bits : 0U,
+                         i2s_started, false);
     }
 
     if (rate_rejected) {
@@ -281,12 +380,12 @@ static void media_player_play_path(const char *path)
         i2s_out_stop();
     }
     audio_route_sd_set_playing(false);
-    if (audio_route_source() == AUDIO_ROUTE_SOURCE_SD) {
-        audio_route_source_select(AUDIO_ROUTE_SOURCE_USB);
+    if (audio_route_sink() == AUDIO_ROUTE_SINK_BT) {
+        a2dp_source_push_pcm_reset();
     }
-    a2dp_source_push_pcm_reset();
     media_decoder_close(dec);
     free(pcm_s32);
+    free(src_buf);
     free(out_buf);
     stats_update(false, false, false);
     ESP_LOGI(TAG, "playback finished: %s", path);

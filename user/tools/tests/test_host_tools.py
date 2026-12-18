@@ -80,6 +80,55 @@ class HostToolParsingTests(unittest.TestCase):
         self.assertEqual(app.slot_cfg["lhdc_pkt"], "auto")
         self.assertEqual(webui.PKT_MODES, ("auto", "2dh5", "3dh5"))
 
+    def test_webui_parse_route(self) -> None:
+        app = webui.App(None, demo=True)
+        app._parse_route(
+            "src=sd sink=wired in_rate=96000 in_bits=24 out_rate=48000 "
+            "out_bits=16 active=1 out_active=1 wired_req_rate=48000 "
+            "wired_req_bits=16 bt_policy=na wired_policy=ok "
+            "usb_out=0 usb_drop=0 usb_ur=0 usb_err=0")
+        r = app.media["route"]
+        self.assertEqual(r["src"], "sd")
+        self.assertEqual(r["sink"], "wired")
+        self.assertEqual(r["in_rate"], 96000)
+        self.assertEqual(r["out_rate"], 48000)
+        self.assertTrue(r["active"])
+        self.assertEqual(r["wired_req_bits"], 16)
+        self.assertEqual(r["wired_policy"], "ok")
+
+    def test_webui_route_demo_actions(self) -> None:
+        app = webui.App(None, demo=True)
+        ok, _ = app._action_core({
+            "action": "route_select_input", "input": "i2s",
+            "rate": 96000, "bits": 24, "role": "master"})
+        self.assertTrue(ok)
+        r = app.media["route"]
+        self.assertEqual(r["src"], "i2s")
+        self.assertEqual(r["in_rate"], 96000)
+        self.assertEqual(r["in_bits"], 24)
+        ok, _ = app._action_core({"action": "route_select_output", "output": "wired"})
+        self.assertTrue(ok)
+        self.assertEqual(app.media["route"]["sink"], "wired")
+        ok, _ = app._action_core({"action": "route_set_format", "rate": 48000, "bits": 16})
+        self.assertTrue(ok)
+        r = app.media["route"]
+        self.assertEqual(r["wired_req_rate"], 48000)
+        self.assertEqual(r["wired_req_bits"], 16)
+        self.assertEqual(r["out_rate"], 48000)
+        self.assertEqual(r["out_bits"], 16)
+        self.assertEqual(r["wired_policy"], "ok")
+        ok, _ = app._action_core({"action": "route_set_format", "rate": 192000, "bits": 24})
+        self.assertTrue(ok)
+        r = app.media["route"]
+        self.assertEqual(r["wired_policy"], "reject")
+        self.assertEqual(r["out_rate"], 0)
+        ok, _ = app._action_core({"action": "route_set_format", "rate": "auto", "bits": "auto"})
+        self.assertTrue(ok)
+        r = app.media["route"]
+        self.assertEqual(r["wired_req_rate"], 0)
+        self.assertEqual(r["out_rate"], 96000)
+        self.assertEqual(r["out_bits"], 24)
+
     def test_tui_helpers(self) -> None:
         self.assertEqual(tui._khz(44100), "44.1k")
         self.assertEqual(tui._khz(88200), "88.2k")
@@ -197,6 +246,35 @@ class SourceInvariantTests(unittest.TestCase):
             "user/src/device/bt/codec/codec_pkt_pool.h"))
         self.assertIn("bytes(91136)", self.read(
             "user/tools/usbpods_webui/index.html"))
+
+    def test_media_route_policy_and_m4a_sources(self) -> None:
+        route = self.read("user/src/device/audio/audio_route.c")
+        self.assertIn("audio_route_resolve_wired_format", route)
+        self.assertIn("audio_route_bt_rate_allowed", route)
+        self.assertIn("src_rate == 44100U && dst_rate == 48000U", route)
+        self.assertIn("s_generation", route)
+        console = self.read("user/src/usbpods_console/console_cmd_media.c")
+        for token in ("route src ", "route sink ", "route fmt ", "ROUTE src=",
+                      "usb_wired_route_get_stats"):
+            self.assertIn(token, console)
+        decoder = self.read("user/src/device/audio/media_decoder.c")
+        self.assertIn("MEDIA_FMT_M4A", decoder)
+        self.assertIn('strcmp(ext, "m4a")', decoder)
+        self.assertIn("aac_decoder_open_raw", decoder)
+        self.assertTrue((ROOT / "user/src/device/audio/media_m4a.c").exists())
+        app = self.read("user/main/app/app.cpp")
+        self.assertIn("49152", app)
+        html = self.read("user/tools/usbpods_webui/index.html")
+        for token in ("MEDIA_COLLAPSE_KEY", "usbpods.media.collapsed.v1",
+                      'data-media-collapse="uac2"', 'data-media-collapse="sd"',
+                      'data-media-collapse="i2s_uart"', 'data-media-collapse="bt"',
+                      'data-media-collapse="wired"', "route-input-fmt",
+                      "route-output-fmt", "(aac|m4a|wav|flac|mp3)"):
+            self.assertIn(token, html)
+        py = self.read("user/tools/usbpods_webui/usbpods_webui.py")
+        for token in ("_parse_route", "route_select_input", "route_select_output",
+                      "route_set_format", "route stat"):
+            self.assertIn(token, py)
 
     def test_lhdc_rollback_boundaries(self) -> None:
         cfg = self.read("sdkconfig.defaults.esp32s31")

@@ -19,6 +19,7 @@
 
 #include "service/system/audio_trace.h"
 #include "device/audio/audio_route.h"
+#include "device/audio/usb_wired_route.h"
 #include "btstack.h"
 #include "btstack_avdtp_source.h"
 #include "a2dp_internal.h"
@@ -653,11 +654,24 @@ uint32_t a2dp_source_usb_pcm_idle_ms(void)
 
 void usbpods_usb_pcm_rx(const int16_t *pcm, size_t frames)
 {
-    if (pcm == NULL || frames == 0U || cur_codec == CODEC_ID_NONE)
+    if (pcm == NULL || frames == 0U)
     {
         return;
     }
     if (audio_route_source() != AUDIO_ROUTE_SOURCE_USB)
+    {
+        return;
+    }
+    /* 有线 sink：只做一次有界拷贝入环，不依赖蓝牙 codec/streaming。 */
+    if (audio_route_sink() == AUDIO_ROUTE_SINK_WIRED)
+    {
+        if (!usb_audio_is_muted())
+        {
+            usb_wired_route_push_s16(pcm, frames);
+        }
+        return;
+    }
+    if (cur_codec == CODEC_ID_NONE)
     {
         return;
     }
@@ -678,6 +692,10 @@ void usbpods_usb_pcm_rx(const int16_t *pcm, size_t frames)
     {
         return;   /* 24-bit 由 s24 回调处理 */
     }
+    if (!audio_route_bt_rate_allowed(usb_rate, (uint32_t)s_current_sample_rate))
+    {
+        return;
+    }
     if (audio_slot_is_24bit())
     {
         if (usb_rate == (uint32_t)s_current_sample_rate)
@@ -693,11 +711,23 @@ void usbpods_usb_pcm_rx(const int16_t *pcm, size_t frames)
 
 void usbpods_usb_pcm_rx_s24(const uint8_t *pcm, size_t frames)
 {
-    if (pcm == NULL || frames == 0U || cur_codec == CODEC_ID_NONE)
+    if (pcm == NULL || frames == 0U)
     {
         return;
     }
     if (audio_route_source() != AUDIO_ROUTE_SOURCE_USB)
+    {
+        return;
+    }
+    if (audio_route_sink() == AUDIO_ROUTE_SINK_WIRED)
+    {
+        if (!usb_audio_is_muted())
+        {
+            usb_wired_route_push_s24(pcm, frames);
+        }
+        return;
+    }
+    if (cur_codec == CODEC_ID_NONE)
     {
         return;
     }
@@ -713,6 +743,10 @@ void usbpods_usb_pcm_rx_s24(const uint8_t *pcm, size_t frames)
     uint8_t  usb_bits = 0U;
     usb_audio_get_format(&usb_rate, &usb_bits, NULL);
     if (usb_bits != 24U)
+    {
+        return;
+    }
+    if (!audio_route_bt_rate_allowed(usb_rate, (uint32_t)s_current_sample_rate))
     {
         return;
     }
@@ -881,6 +915,12 @@ bool a2dp_source_push_pcm(const void *pcm, size_t frames, uint32_t sample_rate, 
 {
     if (pcm == NULL || frames == 0U || sample_rate == 0U ||
         (bits != 16U && bits != 24U) || cur_codec == CODEC_ID_NONE)
+    {
+        return false;
+    }
+    /* 在修改任何重采样器/ASRC 状态之前做整块策略检查：只降不升，
+       唯一例外是蓝牙 44.1k -> 48k。 */
+    if (!audio_route_bt_rate_allowed(sample_rate, (uint32_t)s_current_sample_rate))
     {
         return false;
     }

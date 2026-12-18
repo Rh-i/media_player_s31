@@ -1,6 +1,6 @@
 /**
  * @file media_decoder.c
- * @brief SD 本地音频解码统一接口实现（dr_libs + FDK-AAC ADTS）。
+ * @brief SD 本地音频解码统一接口实现（dr_libs + FDK-AAC ADTS/RAW M4A）。
  */
 
 #include "device/audio/media_decoder.h"
@@ -11,6 +11,7 @@
 #include <string.h>
 
 #include "device/audio/aac_decoder.h"
+#include "device/audio/media_m4a.h"
 #include "esp_heap_caps.h"
 #include "esp_log.h"
 
@@ -22,6 +23,7 @@ static const char *TAG = "media_decoder";
 
 #define AAC_IN_BUF_SIZE   8192U
 #define AAC_MAX_FRAMES    2048U
+#define M4A_AU_MAX        16384U
 #define SD_READ_CHUNK_MAX 2048U
 
 struct media_decoder {
@@ -42,6 +44,16 @@ struct media_decoder {
             size_t        pcm_pos;
             uint32_t      errors;
         } aac;
+        struct {
+            media_m4a_t  *demux;
+            aac_decoder_t *dec;
+            uint8_t      *au_buf;
+            int16_t      *pcm;
+            size_t        pcm_frames;
+            size_t        pcm_pos;
+            bool          eof;
+            uint32_t      errors;
+        } m4a;
         drwav  wav;
         drflac *flac;
         drmp3  *mp3;
@@ -61,6 +73,7 @@ const char *media_format_name(media_fmt_t fmt)
 {
     switch (fmt) {
         case MEDIA_FMT_AAC_ADTS: return "aac";
+        case MEDIA_FMT_M4A:      return "m4a";
         case MEDIA_FMT_WAV:      return "wav";
         case MEDIA_FMT_FLAC:     return "flac";
         case MEDIA_FMT_MP3:      return "mp3";
@@ -96,6 +109,9 @@ static media_fmt_t format_from_path(const char *path)
     }
     if (strcmp(ext, "mp3") == 0) {
         return MEDIA_FMT_MP3;
+    }
+    if (strcmp(ext, "m4a") == 0) {
+        return MEDIA_FMT_M4A;
     }
     return MEDIA_FMT_UNKNOWN;
 }
@@ -140,6 +156,39 @@ media_decoder_t *media_decoder_open(const char *path, media_fmt_t fmt)
             dec->channels = 2U;
             dec->bits_per_sample = 16U;
             dec->sample_rate = 0U;
+            return dec;
+        }
+        case MEDIA_FMT_M4A: {
+            dec->u.m4a.demux = media_m4a_open(path);
+            if (dec->u.m4a.demux == NULL) {
+                ESP_LOGE(TAG, "M4A demux open failed: %s", path);
+                break;
+            }
+            media_m4a_info_t mi;
+            memset(&mi, 0, sizeof(mi));
+            if (!media_m4a_get_info(dec->u.m4a.demux, &mi) || mi.asc_len == 0U) {
+                ESP_LOGE(TAG, "M4A get info failed");
+                media_m4a_close(dec->u.m4a.demux);
+                dec->u.m4a.demux = NULL;
+                break;
+            }
+            dec->u.m4a.dec = aac_decoder_open_raw(mi.asc, mi.asc_len);
+            dec->u.m4a.au_buf = (uint8_t *)dec_calloc(1U, M4A_AU_MAX);
+            dec->u.m4a.pcm = (int16_t *)dec_calloc(AAC_MAX_FRAMES * 2U, sizeof(int16_t));
+            if (dec->u.m4a.dec == NULL || dec->u.m4a.au_buf == NULL ||
+                dec->u.m4a.pcm == NULL) {
+                ESP_LOGE(TAG, "M4A decoder allocation failed");
+                aac_decoder_close(dec->u.m4a.dec);
+                free(dec->u.m4a.au_buf);
+                free(dec->u.m4a.pcm);
+                media_m4a_close(dec->u.m4a.demux);
+                dec->u.m4a.demux = NULL;
+                break;
+            }
+            dec->channels = 2U;
+            dec->bits_per_sample = 16U;
+            dec->sample_rate = mi.sample_rate;
+            dec->total_frames = 0U;
             return dec;
         }
         case MEDIA_FMT_WAV: {
@@ -220,6 +269,16 @@ void media_decoder_close(media_decoder_t *dec)
             }
             free(dec->u.aac.in_buf);
             free(dec->u.aac.pcm);
+            break;
+        case MEDIA_FMT_M4A:
+            if (dec->u.m4a.dec != NULL) {
+                aac_decoder_close(dec->u.m4a.dec);
+            }
+            if (dec->u.m4a.demux != NULL) {
+                media_m4a_close(dec->u.m4a.demux);
+            }
+            free(dec->u.m4a.au_buf);
+            free(dec->u.m4a.pcm);
             break;
         case MEDIA_FMT_WAV:
             drwav_uninit(&dec->u.wav);
@@ -383,6 +442,71 @@ static int read_aac_s32(media_decoder_t *dec, int32_t *out, size_t max_frames,
     return -1;
 }
 
+static int read_m4a_s32(media_decoder_t *dec, int32_t *out, size_t max_frames,
+                        size_t *frames_out)
+{
+    if (max_frames > AAC_MAX_FRAMES) {
+        max_frames = AAC_MAX_FRAMES;
+    }
+    if (dec->u.m4a.pcm_pos < dec->u.m4a.pcm_frames) {
+        const size_t avail = dec->u.m4a.pcm_frames - dec->u.m4a.pcm_pos;
+        const size_t n = (avail < max_frames) ? avail : max_frames;
+        const int16_t *src = dec->u.m4a.pcm + dec->u.m4a.pcm_pos * 2U;
+        for (size_t i = 0U; i < n * 2U; ++i) {
+            out[i] = (int32_t)src[i] << 16;
+        }
+        dec->u.m4a.pcm_pos += n;
+        *frames_out = n;
+        return 1;
+    }
+    if (dec->u.m4a.eof) {
+        return 0;
+    }
+    for (uint32_t guard = 0U; guard < 8U; ++guard) {
+        size_t au_len = 0U;
+        const int rc = media_m4a_read_frame(dec->u.m4a.demux, dec->u.m4a.au_buf,
+                                            M4A_AU_MAX, &au_len);
+        if (rc == 0) {
+            dec->u.m4a.eof = true;
+            return 0;
+        }
+        if (rc < 0) {
+            ++dec->u.m4a.errors;
+            return -1;
+        }
+        size_t consumed = 0U;
+        size_t frames = 0U;
+        aac_decoder_info_t info;
+        memset(&info, 0, sizeof(info));
+        const int drc = aac_decoder_decode(dec->u.m4a.dec, dec->u.m4a.au_buf, au_len,
+                                           &consumed, dec->u.m4a.pcm, AAC_MAX_FRAMES,
+                                           &frames, &info);
+        if (drc == AAC_DECODER_FRAME && frames > 0U) {
+            if (info.sample_rate > 0U) {
+                dec->sample_rate = info.sample_rate;
+            }
+            if (frames > AAC_MAX_FRAMES) {
+                frames = AAC_MAX_FRAMES;
+            }
+            dec->u.m4a.pcm_frames = frames;
+            dec->u.m4a.pcm_pos = 0U;
+            const size_t n = (frames < max_frames) ? frames : max_frames;
+            for (size_t i = 0U; i < n * 2U; ++i) {
+                out[i] = (int32_t)dec->u.m4a.pcm[i] << 16;
+            }
+            dec->u.m4a.pcm_pos = n;
+            *frames_out = n;
+            return 1;
+        }
+        ++dec->u.m4a.errors;
+        if (drc == AAC_DECODER_NEED_MORE) {
+            continue;
+        }
+        continue;
+    }
+    return -1;
+}
+
 int media_decoder_read_s32(media_decoder_t *dec, int32_t *out, size_t max_frames,
                            size_t *frames_out, media_stream_info_t *info_out)
 {
@@ -445,6 +569,13 @@ int media_decoder_read_s32(media_decoder_t *dec, int32_t *out, size_t max_frames
         }
         case MEDIA_FMT_AAC_ADTS: {
             const int rc = read_aac_s32(dec, out, max_frames, &frames);
+            if (rc <= 0) {
+                return rc;
+            }
+            break;
+        }
+        case MEDIA_FMT_M4A: {
+            const int rc = read_m4a_s32(dec, out, max_frames, &frames);
             if (rc <= 0) {
                 return rc;
             }

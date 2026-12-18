@@ -37,6 +37,13 @@ typedef struct {
 /** 打开 ADTS AAC 解码器并配置为 2 声道 16-bit 输出。失败返回 NULL。 */
 aac_decoder_t *aac_decoder_open(void);
 
+/**
+ * 打开 raw MP4（M4A）AAC 解码器：用 AudioSpecificConfig 配置，
+ * 每次喂入一个完整 AAC access unit（无 ADTS 同步头）。
+ * 失败返回 NULL。
+ */
+aac_decoder_t *aac_decoder_open_raw(const uint8_t *asc, size_t asc_len);
+
 /** 释放解码器句柄与内部 FDK 内存。 */
 void aac_decoder_close(aac_decoder_t *dec);
 

@@ -24,11 +24,12 @@
   （当前该适配仅保留在 media_player，见 [docs/porting-notes.md](docs/porting-notes.md)）
 - **M1**：SD 卡挂载、I2S0 RX、I2S1 TX、UART1、旋钮编码器模块与控制台命令已加入并可构建/上板
 - **M2**：新增 `device/audio/audio_route.[ch]`，蓝牙层不再直接依赖 USB 状态查询，USB→蓝牙保持原行为
-- **M4 本地播放（已实现）**：`media_player.[ch]` + `media_decoder.[ch]` 支持 SD 卡 WAV / FLAC / MP3 / ADTS AAC 解码，输出到 I2S1（源采样率/位深，最高 192k/24）和蓝牙 A2DP（最高 96k/24，内部重采样/降位深）；控制台 `player/play <file>/stop`（`aac` 旧命令保留别名）
-- **WebUI 媒体与外设页**：WebUI 详细参数新增「媒体 / Media」页，可挂载 SD、面包屑浏览目录、读取文件内容（文本+十六进制）、播放/停止支持的音频格式；显示并控制 I2S0 输入（含 UART1 协商）、I2S1 输出、UART1 状态/发送/读取
+- **M4 本地播放（已实现）**：`media_player.[ch]` + `media_decoder.[ch]` 支持 SD 卡 WAV / FLAC / MP3 / ADTS AAC / M4A(MP4 AAC) 解码；按路由所选 sink 独占输出到 I2S1（最高 192k/24）或蓝牙 A2DP（最高 96k/24）；控制台 `player/play <file>/stop`（`aac` 旧命令保留别名）
+- **WebUI 媒体与外设页**：WebUI 详细参数新增「媒体 / Media」页，顶部路由区选择独占输入（UAC2 / I2S+UART / SD）与独占输出（蓝牙 / 有线 I2S），显示当前输入/输出 kHz/bit；五个输入/输出面板可手动折叠（默认全展开、localStorage 持久化、永不自动收起）；可挂载 SD、面包屑浏览目录、读取文件内容、播放/停止 WAV/FLAC/MP3/AAC(ADTS)/M4A
 - **外部 I2S0 输入路由**：I2S0 RX 同时送 I2S1 有线输出和蓝牙 A2DP；UART1 协议 `SET I2S RATE <hz> BITS <16|24> ROLE <master|slave>`（外部回 `OK`/`ERR`）
-- **采样率策略**：有线 I2S1 最高 192k/24；蓝牙最高 96k/24（SBC/AAC/AAC-ELD 48k/16）；SD 文件按输出上限向下重采样，不向上采样；外部 I2S 输入通过 UART1 协调采样率
-- 尚未实现：USB→有线输出路由、蓝牙/有线切换、旋钮编码器交互、外部 I2S 输入超过 192k 的降采样
+- **采样率/位深策略**：有线 I2S1 最高 192k/24；蓝牙最高 96k/24（SBC/AAC/AAC-ELD 48k/16）；所有路径只降采样不升采样，唯一例外是蓝牙输出 44.1k→48k；有线目标高于输入时无效/静音并提示；位深可 24→16 降或 16→24 填充；外部 I2S 输入通过 UART1 协调采样率
+- **独占路由与 USB→有线路由**：`route src usb|i2s|sd`、`route sink bt|wired`、`route fmt <auto|rate> <auto|16|24>`、`route stat`；UAC2→有线 I2S1 已实现（ISR 入环 + CPU0 重采样/写出）；SD/I2S 只写所选 sink；`.m4a` 仅支持 AAC 音轨（ALAC 不支持）
+- 尚未实现：旋钮编码器交互、外部 I2S 输入超过 192k 的降采样
 
 ## 开发板引脚（开发板默认，Kconfig 可改）
 
@@ -61,7 +62,8 @@ idf.py -p /dev/serial/by-id/usb-Espressif_USB_JTAG_serial_debug_unit_*-if00 flas
 ## 控制台测试命令（HUSB CDC / WebUI / TUI）
 
 - `media` / `mediastat`：查看各外设状态
-- `player [stat]` / `play <file>` / `stop`：播放 SD 卡音频（`.aac` 仅 ADTS、`.wav`、`.flac`、`.mp3`）；`aac` 为兼容别名
+- `player [stat]` / `play <file>` / `stop`：播放 SD 卡音频（`.aac` 仅 ADTS、`.m4a` MP4 AAC、`.wav`、`.flac`、`.mp3`）；`aac` 为兼容别名
+- `route [stat|src usb|i2s|sd|sink bt|wired|fmt <auto|rate> <auto|16|24>]`：独占输入/输出路由与有线目标格式
 - `sd [mount|umount|ls|cat|write]`
 - `i2s in [stat|start <rate> <16|24> <master|slave>|sync <rate> <16|24> <master|slave> [ms]|role master|slave|fmt <rate> <16|24>|read|stop]`
 - `i2s out [stat|fmt <rate> <16|24>|vol <0-100>|tone <hz> <ms>|stop]`

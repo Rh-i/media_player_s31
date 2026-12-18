@@ -44,6 +44,39 @@ aac_decoder_t *aac_decoder_open(void)
     return dec;
 }
 
+aac_decoder_t *aac_decoder_open_raw(const uint8_t *asc, size_t asc_len)
+{
+    if (asc == NULL || asc_len == 0U || asc_len > 64U) {
+        return NULL;
+    }
+    aac_decoder_t *dec = (aac_decoder_t *)calloc(1U, sizeof(*dec));
+    if (dec == NULL) {
+        return NULL;
+    }
+    dec->handle = aacDecoder_Open(TT_MP4_RAW, 1U);
+    if (dec->handle == NULL) {
+        free(dec);
+        return NULL;
+    }
+    if (aacDecoder_SetParam(dec->handle, AAC_PCM_MIN_OUTPUT_CHANNELS, 2) != AAC_DEC_OK ||
+        aacDecoder_SetParam(dec->handle, AAC_PCM_MAX_OUTPUT_CHANNELS, 2) != AAC_DEC_OK) {
+        aacDecoder_Close(dec->handle);
+        dec->handle = NULL;
+        free(dec);
+        return NULL;
+    }
+    UCHAR *conf[1] = { (UCHAR *)(uintptr_t)asc };
+    const UINT lengths[1] = { (UINT)asc_len };
+    if (aacDecoder_ConfigRaw(dec->handle, conf, lengths) != AAC_DEC_OK) {
+        aacDecoder_Close(dec->handle);
+        dec->handle = NULL;
+        free(dec);
+        return NULL;
+    }
+    dec->configured = true;
+    return dec;
+}
+
 void aac_decoder_close(aac_decoder_t *dec)
 {
     if (dec == NULL) {

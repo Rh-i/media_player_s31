@@ -2,7 +2,7 @@
  * @file i2s_out.h
  * @brief 有线音频输出（I2S1 TX，标准 Philips 模式，16/24-bit 立体声）。
  *
- * 开发板默认引脚来自 Kconfig（BCLK=IO7, WS=IO8, DOUT=IO9）。
+ * 开发板默认引脚来自 Kconfig（BCLK=IO42, WS=IO46, DOUT=IO56）。
  * 仅 I2S1 控制器，固定为 master；音量为写入前软件缩放（0..100）。
  */
 

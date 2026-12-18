@@ -1,6 +1,6 @@
 /**
  * @file i2s_input_route.h
- * @brief 外部 I2S0 输入路由：I2S0 RX -> I2S1 TX（有线）+ 蓝牙 A2DP。
+ * @brief 外部 I2S0 输入路由：I2S0 RX -> 有线 I2S1 或蓝牙 A2DP（按所选 sink 二选一）。
  */
 
 #ifndef USBPODS_I2S_INPUT_ROUTE_H
@@ -13,8 +13,9 @@
 extern "C" {
 #endif
 
-/** 由 i2s_input_task 周期调用；只有 source==I2S 且 playing 时才转发。 */
-void i2s_input_route_poll(void);
+/** 由 i2s_input_task 周期调用；只有 source==I2S 且 playing 时才转发。
+ *  返回 true 表示本轮读取/处理了输入数据。 */
+bool i2s_input_route_poll(void);
 
 /** 释放本模块启动的 I2S1 输出（音源切换/停止时调用）。 */
 void i2s_input_route_release(void);

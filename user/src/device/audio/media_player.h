@@ -1,6 +1,6 @@
 /**
  * @file media_player.h
- * @brief SD 卡本地音乐播放控制与状态（AAC/WAV/FLAC/MP3）。
+ * @brief SD 卡本地音乐播放控制与状态（AAC/M4A/WAV/FLAC/MP3）。
  *
  * 解码、I2S1 有线输出和蓝牙 A2DP PCM 投递都在 media_task（CPU0）执行；
  * 控制台/WebUI 通过 request_play/request_stop/get_stats 与任务交互。

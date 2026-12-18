@@ -1,6 +1,6 @@
 /**
  * @file media_decoder.h
- * @brief SD 本地音频解码统一接口：AAC(ADTS) / WAV / FLAC / MP3。
+ * @brief SD 本地音频解码统一接口：AAC(ADTS) / M4A(MP4 AAC) / WAV / FLAC / MP3。
  *
  * 所有后端统一输出交错立体声、左对齐（left-justified）有符号 32-bit PCM：
  * 16-bit 有效数据位于 31..16，24-bit 有效数据位于 31..8。调用方按输出
@@ -24,6 +24,7 @@ typedef enum {
     MEDIA_FMT_WAV,
     MEDIA_FMT_FLAC,
     MEDIA_FMT_MP3,
+    MEDIA_FMT_M4A,
 } media_fmt_t;
 
 typedef struct media_decoder media_decoder_t;

@@ -23,10 +23,12 @@
 #include "device/audio/i2s_out.h"
 #include "device/audio/media_decoder.h"
 #include "device/audio/media_player.h"
+#include "device/audio/usb_wired_route.h"
 #include "device/bt/btstack_avdtp_source.h"
 #include "device/input/rotary_encoder.h"
 #include "device/storage/sd_card.h"
 #include "device/uart/uart_ext.h"
+#include "device/usb/uac2.h"
 
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
@@ -307,9 +309,16 @@ static void media_player_stop_wait(void)
 static void i2s_route_activate(void)
 {
     media_player_stop_wait();
-    audio_route_source_select(AUDIO_ROUTE_SOURCE_I2S);
+    usb_wired_route_clear();
+    if (i2s_out_is_running()) {
+        i2s_out_stop();
+    }
     audio_route_i2s_set_playing(true);
-    usbpods_source_stream_start();
+    audio_route_source_select(AUDIO_ROUTE_SOURCE_I2S);
+    if (audio_route_sink() == AUDIO_ROUTE_SINK_BT) {
+        a2dp_source_push_pcm_reset();
+        usbpods_source_stream_start();
+    }
 }
 
 static void i2s_route_deactivate(void)
@@ -815,7 +824,278 @@ static void media_player_cmd(const char *line)
         }
         return;
     }
-    console_out("ERR player [stat] | play <file> | stop\r\n");
+      console_out("ERR player [stat] | play <file> | stop\r\n");
+}
+
+static const char *route_source_name(audio_route_source_t source)
+{
+    switch (source) {
+        case AUDIO_ROUTE_SOURCE_USB: return "usb";
+        case AUDIO_ROUTE_SOURCE_SD:  return "sd";
+        case AUDIO_ROUTE_SOURCE_I2S: return "i2s";
+        default: return "unknown";
+    }
+}
+
+static const char *route_sink_name(audio_route_sink_t sink)
+{
+    return (sink == AUDIO_ROUTE_SINK_WIRED) ? "wired" : "bt";
+}
+
+static void route_input_state(uint32_t *rate, uint8_t *bits, bool *active)
+{
+    uint32_t r = 0U;
+    uint8_t b = 0U;
+    bool a = false;
+    switch (audio_route_source()) {
+        case AUDIO_ROUTE_SOURCE_USB:
+            usb_audio_get_format(&r, &b, NULL);
+            a = usb_audio_is_streaming();
+            break;
+        case AUDIO_ROUTE_SOURCE_I2S:
+            r = i2s_in_rate();
+            b = i2s_in_bits();
+            a = i2s_in_is_running() && audio_route_i2s_is_playing();
+            break;
+        case AUDIO_ROUTE_SOURCE_SD: {
+            media_player_stats_t st;
+            media_player_get_stats(&st);
+            a = st.active && st.playing;
+            r = a ? st.sample_rate : 0U;
+            b = a ? (uint8_t)st.source_bits : 0U;
+            break;
+        }
+        default:
+            break;
+    }
+    if (rate != NULL) *rate = r;
+    if (bits != NULL) *bits = b;
+    if (active != NULL) *active = a;
+}
+
+static bool route_select_source(audio_route_source_t source)
+{
+    if (source == AUDIO_ROUTE_SOURCE_USB) {
+        media_player_stop_wait();
+        audio_route_i2s_set_playing(false);
+        i2s_input_route_release();
+        if (i2s_in_is_running()) {
+            i2s_in_stop();
+        }
+        usb_wired_route_clear();
+        if (i2s_out_is_running()) {
+            i2s_out_stop();
+        }
+        audio_route_source_select(AUDIO_ROUTE_SOURCE_USB);
+        if (audio_route_sink() == AUDIO_ROUTE_SINK_BT) {
+            a2dp_source_push_pcm_reset();
+            if (usb_audio_is_streaming()) {
+                usbpods_source_stream_start();
+            }
+        }
+        return true;
+    }
+    if (source == AUDIO_ROUTE_SOURCE_I2S) {
+        media_player_stop_wait();
+        usb_wired_route_clear();
+        if (i2s_out_is_running()) {
+            i2s_out_stop();
+        }
+        if (!i2s_in_is_running()) {
+            uint32_t rate = i2s_in_rate();
+            uint8_t bits = i2s_in_bits();
+            if (rate == 0U) rate = 48000U;
+            if (bits != 16U && bits != 24U) bits = 16U;
+            if (!i2s_in_start(rate, bits, i2s_in_role())) {
+                return false;
+            }
+        }
+        audio_route_i2s_set_playing(true);
+        audio_route_source_select(AUDIO_ROUTE_SOURCE_I2S);
+        if (audio_route_sink() == AUDIO_ROUTE_SINK_BT) {
+            a2dp_source_push_pcm_reset();
+            usbpods_source_stream_start();
+        }
+        return true;
+    }
+    if (source == AUDIO_ROUTE_SOURCE_SD) {
+        if (audio_route_source() != AUDIO_ROUTE_SOURCE_SD) {
+            audio_route_i2s_set_playing(false);
+            i2s_input_route_release();
+            if (i2s_in_is_running()) {
+                i2s_in_stop();
+            }
+            usb_wired_route_clear();
+            if (i2s_out_is_running()) {
+                i2s_out_stop();
+            }
+            audio_route_sd_set_playing(false);
+            audio_route_source_select(AUDIO_ROUTE_SOURCE_SD);
+            if (audio_route_sink() == AUDIO_ROUTE_SINK_BT) {
+                a2dp_source_push_pcm_reset();
+            }
+        }
+        return true;
+    }
+    return false;
+}
+
+static bool route_select_sink(audio_route_sink_t sink)
+{
+    if (sink == AUDIO_ROUTE_SINK_BT) {
+        audio_route_sink_select(AUDIO_ROUTE_SINK_BT);
+        i2s_input_route_release();
+        usb_wired_route_clear();
+        media_player_stats_t st;
+        media_player_get_stats(&st);
+        if (!(st.active && st.i2s_running) && i2s_out_is_running()) {
+            i2s_out_stop();
+        }
+        a2dp_source_push_pcm_reset();
+        if (audio_route_bt_input_active()) {
+            usbpods_source_stream_start();
+        }
+        return true;
+    }
+    if (sink == AUDIO_ROUTE_SINK_WIRED) {
+        audio_route_sink_select(AUDIO_ROUTE_SINK_WIRED);
+        a2dp_source_push_pcm_reset();
+        return true;
+    }
+    return false;
+}
+
+static void media_route_cmd(const char *line)
+{
+    if (strcmp(line, "route") == 0 || strcmp(line, "route stat") == 0) {
+        const audio_route_source_t source = audio_route_source();
+        const audio_route_sink_t sink = audio_route_sink();
+        uint32_t in_rate = 0U;
+        uint8_t in_bits = 0U;
+        bool in_active = false;
+        route_input_state(&in_rate, &in_bits, &in_active);
+
+        uint32_t req_rate = 0U;
+        uint8_t req_bits = 0U;
+        audio_route_wired_format_get(&req_rate, &req_bits);
+        uint32_t out_rate = 0U;
+        uint8_t out_bits = 0U;
+        bool out_active = false;
+        const char *bt_policy = "na";
+        const char *wired_policy = "na";
+
+        if (sink == AUDIO_ROUTE_SINK_BT) {
+            uint32_t bt_rate = 0U;
+            uint8_t bt_bits = 0U;
+            if (a2dp_source_get_pcm_format(&bt_rate, &bt_bits)) {
+                out_rate = bt_rate;
+                out_bits = bt_bits;
+            }
+            out_active = check_is_streaming() && audio_route_bt_input_active();
+            if (in_rate > 0U && bt_rate > 0U) {
+                bt_policy = audio_route_bt_rate_allowed(in_rate, bt_rate) ? "ok" : "reject";
+            }
+        } else {
+            if (in_rate > 0U && req_rate != 0U &&
+                !audio_route_resolve_wired_format(in_rate, in_bits, &out_rate, &out_bits)) {
+                wired_policy = "reject";
+                out_rate = 0U;
+                out_bits = 0U;
+            } else {
+                uint32_t eff_rate = 0U;
+                uint8_t eff_bits = 0U;
+                if (in_rate > 0U &&
+                    audio_route_resolve_wired_format(in_rate, in_bits, &eff_rate, &eff_bits)) {
+                    wired_policy = "ok";
+                    out_rate = eff_rate;
+                    out_bits = eff_bits;
+                } else {
+                    out_rate = req_rate;
+                    out_bits = req_bits;
+                }
+                if (i2s_out_is_running()) {
+                    out_rate = i2s_out_rate();
+                    out_bits = i2s_out_bits();
+                }
+            }
+            out_active = i2s_out_is_running();
+        }
+
+        usb_wired_route_stats_t uw;
+        usb_wired_route_get_stats(&uw);
+        console_printf("ROUTE src=%s sink=%s in_rate=%lu in_bits=%u out_rate=%lu out_bits=%u active=%u out_active=%u wired_req_rate=%lu wired_req_bits=%u bt_policy=%s wired_policy=%s usb_out=%lu usb_drop=%lu usb_ur=%lu usb_err=%lu\r\n",
+                       route_source_name(source), route_sink_name(sink),
+                       (unsigned long)in_rate, (unsigned)in_bits,
+                       (unsigned long)out_rate, (unsigned)out_bits,
+                       in_active ? 1U : 0U, out_active ? 1U : 0U,
+                       (unsigned long)req_rate, (unsigned)req_bits,
+                       bt_policy, wired_policy,
+                       (unsigned long)uw.out_frames, (unsigned long)uw.drop_frames,
+                       (unsigned long)uw.underruns, (unsigned long)uw.errors);
+        return;
+    }
+    if (strncmp(line, "route src ", 10) == 0) {
+        const char *arg = line + 10;
+        audio_route_source_t src;
+        if (strcmp(arg, "usb") == 0) src = AUDIO_ROUTE_SOURCE_USB;
+        else if (strcmp(arg, "i2s") == 0) src = AUDIO_ROUTE_SOURCE_I2S;
+        else if (strcmp(arg, "sd") == 0) src = AUDIO_ROUTE_SOURCE_SD;
+        else {
+            console_out("ERR route src usb|i2s|sd\r\n");
+            return;
+        }
+        if (route_select_source(src)) {
+            console_printf("OK route src %s\r\n", arg);
+        } else {
+            console_printf("ERR route src %s\r\n", arg);
+        }
+        return;
+    }
+    if (strncmp(line, "route sink ", 11) == 0) {
+        const char *arg = line + 11;
+        audio_route_sink_t sink;
+        if (strcmp(arg, "bt") == 0) sink = AUDIO_ROUTE_SINK_BT;
+        else if (strcmp(arg, "wired") == 0) sink = AUDIO_ROUTE_SINK_WIRED;
+        else {
+            console_out("ERR route sink bt|wired\r\n");
+            return;
+        }
+        if (route_select_sink(sink)) {
+            console_printf("OK route sink %s\r\n", arg);
+        } else {
+            console_printf("ERR route sink %s\r\n", arg);
+        }
+        return;
+    }
+    if (strncmp(line, "route fmt ", 10) == 0) {
+        char rate_s[24] = {0};
+        char bits_s[24] = {0};
+        if (sscanf(line + 10, "%23s %23s", rate_s, bits_s) != 2) {
+            console_out("ERR route fmt <auto|rate> <auto|16|24>\r\n");
+            return;
+        }
+        uint32_t rate = 0U;
+        if (strcmp(rate_s, "auto") != 0 && strcmp(rate_s, "0") != 0) {
+            if (!parse_u32_arg(rate_s, &rate) || !audio_route_rate_supported(rate)) {
+                console_out("ERR route fmt rate\r\n");
+                return;
+            }
+        }
+        uint8_t bits = 0U;
+        if (strcmp(bits_s, "auto") != 0 && strcmp(bits_s, "0") != 0) {
+            if (!parse_bits_arg(bits_s, &bits)) {
+                console_out("ERR route fmt bits\r\n");
+                return;
+            }
+        }
+        if (!audio_route_wired_format_set(rate, bits)) {
+            console_out("ERR route fmt\r\n");
+            return;
+        }
+        console_printf("OK route fmt %lu %u\r\n", (unsigned long)rate, (unsigned)bits);
+        return;
+    }
+    console_out("ERR route [stat|src usb|i2s|sd|sink bt|wired|fmt <auto|rate> <auto|16|24>]\r\n");
 }
 
 bool console_cmd_media(const char *line)
@@ -827,6 +1107,10 @@ bool console_cmd_media(const char *line)
                        i2s_out_is_running() ? 1U : 0U,
                        uart_ext_is_ready() ? 1U : 0U,
                        rotary_encoder_is_ready() ? 1U : 0U);
+        return true;
+    }
+    if (strcmp(line, "route") == 0 || strncmp(line, "route ", 6) == 0) {
+        media_route_cmd(line);
         return true;
     }
     if (strcmp(line, "player") == 0 || strncmp(line, "player ", 7) == 0 ||

@@ -188,6 +188,12 @@ class App:
                        "src_rate": 0, "src_bits": 0, "bytes": 0, "frames": 0,
                        "frame": 0, "errors": 0, "resync": 0, "i2s_err": 0,
                        "bt_frames": 0},
+            "route": {"src": "usb", "sink": "bt", "in_rate": 0, "in_bits": 0,
+                      "out_rate": 0, "out_bits": 0, "active": False,
+                      "out_active": False, "wired_req_rate": 0,
+                      "wired_req_bits": 0, "bt_policy": "na",
+                      "wired_policy": "na", "usb_out": 0, "usb_drop": 0,
+                      "usb_ur": 0, "usb_err": 0},
             "enc": {"ready": False, "delta": 0, "pressed": False},
             "line": {},
         }
@@ -292,7 +298,7 @@ class App:
             self.log(f"串口 {self.port} 已连接（{backend_name()}）")
             for cmd in ("slots", "status", "metrics", "store", "txpower",
                         "btmode", "codec", "media", "sd", "i2s in stat",
-                        "i2s out stat", "uart1 stat", "player", "enc"):
+                        "i2s out stat", "uart1 stat", "route stat", "player", "enc"):
                 self._send(cmd)
             self._send(f"slotcfg {self.selected_slot or 1}")
             # A failed initial write disconnects the port synchronously.
@@ -401,7 +407,7 @@ class App:
             return
         def _run() -> None:
             for cmd in ("media", "sd", "i2s in stat", "i2s out stat",
-                        "uart1 stat", "player", "enc"):
+                        "uart1 stat", "route stat", "player", "enc"):
                 self._send(cmd)
         timer = threading.Timer(delay, _run)
         timer.daemon = True
@@ -525,6 +531,8 @@ class App:
             self._parse_uart_read(line[11:])
         elif line.startswith("UART1 "):
             self._parse_uart(line[6:])
+        elif line.startswith("ROUTE "):
+            self._parse_route(line[6:])
         elif line.startswith("PLAYER "):
             self._parse_player(line[7:])
         elif line.startswith("AAC "):
@@ -732,6 +740,28 @@ class App:
                 "role": kv.get("role", ""),
                 "reply": reply,
                 "at": time.time(),
+            }
+
+    def _parse_route(self, text: str) -> None:
+        kv = _kv(text)
+        with self.lock:
+            self.media["route"] = {
+                "src": kv.get("src", "usb"),
+                "sink": kv.get("sink", "bt"),
+                "in_rate": _as_int(kv.get("in_rate"), 0),
+                "in_bits": _as_int(kv.get("in_bits"), 0),
+                "out_rate": _as_int(kv.get("out_rate"), 0),
+                "out_bits": _as_int(kv.get("out_bits"), 0),
+                "active": kv.get("active", "0") == "1",
+                "out_active": kv.get("out_active", "0") == "1",
+                "wired_req_rate": _as_int(kv.get("wired_req_rate"), 0),
+                "wired_req_bits": _as_int(kv.get("wired_req_bits"), 0),
+                "bt_policy": kv.get("bt_policy", "na"),
+                "wired_policy": kv.get("wired_policy", "na"),
+                "usb_out": _as_int(kv.get("usb_out"), 0),
+                "usb_drop": _as_int(kv.get("usb_drop"), 0),
+                "usb_ur": _as_int(kv.get("usb_ur"), 0),
+                "usb_err": _as_int(kv.get("usb_err"), 0),
             }
 
     def _parse_player(self, text: str) -> None:
@@ -1281,7 +1311,7 @@ class App:
                     last_slots = now
                 if now - last_media > 2.0:
                     for cmd in ("media", "sd", "i2s in stat", "i2s out stat",
-                                "uart1 stat", "player", "enc"):
+                                "uart1 stat", "route stat", "player", "enc"):
                         self._send(cmd)
                     last_media = now
 
@@ -1400,7 +1430,7 @@ class App:
                 for cmd in ("slots", "status", "metrics", "store", "stats",
                             "txpower", "btmode", "codec", "rates", "trace 64",
                             "media", "sd", "i2s in stat", "i2s out stat",
-                            "uart1 stat", "player", "enc"):
+                            "uart1 stat", "route stat", "player", "enc"):
                     self._send(cmd)
                 return True, "已刷新 / Refreshed"
             if act == "select_slot":
@@ -1515,7 +1545,7 @@ class App:
                 return True, f"已请求 {kind}"
             if act == "media_refresh":
                 for cmd in ("media", "sd", "i2s in stat", "i2s out stat",
-                            "uart1 stat", "player", "enc"):
+                            "uart1 stat", "route stat", "player", "enc"):
                     self._send(cmd)
                 return True, "已刷新媒体状态 / Media refreshed"
             if act == "sd_mount":
@@ -1566,6 +1596,61 @@ class App:
                 self._send("stop")
                 self._refresh_media_later(0.3)
                 return True, "停止播放 / Stop"
+            if act == "route_select_input":
+                src = str(body.get("input", body.get("src", ""))).lower()
+                if src not in ("usb", "i2s", "sd"):
+                    return False, "输入必须是 usb/i2s/sd"
+                if src == "i2s" and body.get("rate") is not None:
+                    rate = _as_int(body.get("rate"), 48000)
+                    bits = _as_int(body.get("bits"), 16)
+                    role = str(body.get("role", "slave")).lower()
+                    if rate not in (8000, 16000, 32000, 44100, 48000, 88200,
+                                    96000, 176400, 192000):
+                        return False, "I2S 输入采样率无效"
+                    if bits not in (16, 24):
+                        return False, "I2S 输入位深必须是 16 或 24"
+                    if role not in ("master", "slave"):
+                        return False, "I2S 输入角色必须是 master/slave"
+                    self._send(f"i2s in start {rate} {bits} {role}")
+                    self._refresh_media_later(0.4)
+                    return True, f"路由输入切换为 I2S {rate} Hz / {bits}-bit / {role}"
+                self._send(f"route src {src}")
+                self._refresh_media_later(0.4)
+                return True, f"路由输入切换为 {src.upper()}"
+            if act == "route_select_output":
+                sink = str(body.get("output", body.get("sink", ""))).lower()
+                if sink not in ("bt", "wired"):
+                    return False, "输出必须是 bt/wired"
+                self._send(f"route sink {sink}")
+                self._refresh_media_later(0.4)
+                return True, f"路由输出切换为 {sink.upper()}"
+            if act == "route_set_format":
+                raw_rate = body.get("rate", 0)
+                if isinstance(raw_rate, str) and raw_rate.lower() in ("auto", "follow", "0", ""):
+                    rate_s = "auto"
+                else:
+                    rate = _as_int(raw_rate, 0)
+                    if rate == 0:
+                        rate_s = "auto"
+                    elif rate in (8000, 16000, 32000, 44100, 48000, 88200,
+                                  96000, 176400, 192000):
+                        rate_s = str(rate)
+                    else:
+                        return False, "有线输出采样率无效"
+                raw_bits = body.get("bits", 16)
+                if isinstance(raw_bits, str) and raw_bits.lower() in ("auto", "follow", "0", ""):
+                    bits_s = "auto"
+                else:
+                    bits = _as_int(raw_bits, 16)
+                    if bits == 0:
+                        bits_s = "auto"
+                    elif bits in (16, 24):
+                        bits_s = str(bits)
+                    else:
+                        return False, "有线输出位深必须是 16 或 24"
+                self._send(f"route fmt {rate_s} {bits_s}")
+                self._refresh_media_later(0.3)
+                return True, f"有线输出目标 {rate_s} / {bits_s} bit"
             if act == "i2s_in_start":
                 rate = _as_int(body.get("rate"), 48000)
                 bits = _as_int(body.get("bits"), 16)
@@ -1910,6 +1995,12 @@ class App:
                            "src_rate": 0, "src_bits": 0, "bytes": 0, "frames": 0,
                            "frame": 0, "errors": 0, "resync": 0, "i2s_err": 0,
                            "bt_frames": 0},
+                "route": {"src": "usb", "sink": "bt", "in_rate": 48000,
+                          "in_bits": 16, "out_rate": 48000, "out_bits": 16,
+                          "active": True, "out_active": True,
+                          "wired_req_rate": 0, "wired_req_bits": 0,
+                          "bt_policy": "ok", "wired_policy": "na",
+                          "usb_out": 0, "usb_drop": 0, "usb_ur": 0, "usb_err": 0},
                 "enc": {"ready": True, "delta": 0, "pressed": False},
                 "line": {"sd": 1, "i2s_in": 0, "i2s_out": 0, "uart1": 1,
                          "enc": 1},
@@ -1919,6 +2010,8 @@ class App:
                 "entries": [
                     {"type": "F", "size": 21, "path": "/sdcard/demo.txt"},
                     {"type": "F", "size": 128000, "path": "/sdcard/demo.aac"},
+                    {"type": "F", "size": 256000, "path": "/sdcard/demo.m4a"},
+                    {"type": "F", "size": 300000, "path": "/sdcard/demo.flac"},
                     {"type": "D", "size": 0, "path": "/sdcard/docs"},
                 ],
                 "listing": False,
@@ -2067,6 +2160,8 @@ class App:
                         self.sd["entries"] = [
                             {"type": "F", "size": 21, "path": "/sdcard/demo.txt"},
                             {"type": "F", "size": 128000, "path": "/sdcard/demo.aac"},
+                            {"type": "F", "size": 256000, "path": "/sdcard/demo.m4a"},
+                            {"type": "F", "size": 300000, "path": "/sdcard/demo.flac"},
                             {"type": "D", "size": 0, "path": "/sdcard/docs"},
                         ]
                     elif path == "/sdcard/docs":
@@ -2092,6 +2187,17 @@ class App:
                         "received": len(data), "complete": True, "error": None,
                     }
                     self.sd["read_bytes"] = bytearray(data)
+            elif head == "route":
+                sub = parts[1] if len(parts) > 1 else "stat"
+                info = self.media["route"]
+                if sub == "src" and len(parts) > 2:
+                    info["src"] = parts[2]
+                elif sub == "sink" and len(parts) > 2:
+                    info["sink"] = parts[2]
+                elif sub == "fmt" and len(parts) > 3:
+                    info["wired_req_rate"] = 0 if parts[2] in ("auto", "0") else _as_int(parts[2], 0)
+                    info["wired_req_bits"] = 0 if parts[3] in ("auto", "0") else _as_int(parts[3], 16)
+                self._demo_route_recalc()
             elif head == "i2s":
                 direction = parts[1] if len(parts) > 1 else ""
                 sub = parts[2] if len(parts) > 2 else "stat"
@@ -2110,18 +2216,26 @@ class App:
                         info["bits"] = bits
                         info["role"] = role
                         info["running"] = True
+                        self.media["route"]["src"] = "i2s"
+                        self._demo_route_recalc()
                     elif sub == "start" and len(parts) > 5:
                         info["rate"] = _as_int(parts[3], 48000)
                         info["bits"] = _as_int(parts[4], 16)
                         info["role"] = parts[5]
                         info["running"] = True
+                        self.media["route"]["src"] = "i2s"
+                        self._demo_route_recalc()
                     elif sub == "role" and len(parts) > 3:
                         info["role"] = parts[3]
                         info["running"] = True
+                        self.media["route"]["src"] = "i2s"
+                        self._demo_route_recalc()
                     elif sub == "fmt" and len(parts) > 4:
                         info["rate"] = _as_int(parts[3], 48000)
                         info["bits"] = _as_int(parts[4], 16)
                         info["running"] = True
+                        self.media["route"]["src"] = "i2s"
+                        self._demo_route_recalc()
                     elif sub == "stop":
                         info["running"] = False
                     elif sub == "read":
@@ -2169,8 +2283,11 @@ class App:
                     "frames": 1024, "frame": 1024, "errors": 0,
                     "resync": 0, "i2s_err": 0, "bt_frames": 1024,
                 }
+                self.media["route"]["src"] = "sd"
+                self._demo_route_recalc()
             elif head == "stop":
                 self.media["player"].update({"active": False, "playing": False})
+                self._demo_route_recalc()
             elif head == "player":
                 pass
             elif head == "enc":
@@ -2181,6 +2298,70 @@ class App:
                 if head == "btinfo":
                     self.diag_text = "btinfo: acl_max=1021 usable_types=0xcc18\n"
                     self.diag_at = time.time()
+
+    def _demo_route_recalc(self) -> None:
+        """Demo 路由状态推导（调用方已持有 self.lock）。"""
+        r = self.media["route"]
+        src = r.get("src", "usb")
+        in_rate = in_bits = 0
+        active = False
+        if src == "usb":
+            in_rate = _as_int(getattr(self, "usb_rate", 0), 0) or 48000
+            in_bits = _as_int(getattr(self, "usb_bits", 16), 16) or 16
+            active = bool(self.stream)
+        elif src == "i2s":
+            ii = self.media["i2s_in"]
+            in_rate = _as_int(ii.get("rate"), 0)
+            in_bits = _as_int(ii.get("bits"), 16)
+            active = bool(ii.get("running"))
+        elif src == "sd":
+            pl = self.media["player"]
+            if pl.get("active"):
+                in_rate = _as_int(pl.get("src_rate"), 0)
+                in_bits = _as_int(pl.get("src_bits"), 16)
+            active = bool(pl.get("active") and pl.get("playing"))
+        out_rate = out_bits = 0
+        out_active = False
+        bt_policy = "na"
+        wired_policy = "na"
+        if r.get("sink") == "bt":
+            out_rate = _as_int(getattr(self, "codec_rate", 0), 0)
+            out_bits = _as_int(getattr(self, "codec_bits", 0), 0)
+            out_active = bool(self.connected and self.stream)
+            if in_rate > 0 and out_rate > 0:
+                ok = (out_rate <= in_rate or
+                      (in_rate == 44100 and out_rate == 48000))
+                bt_policy = "ok" if ok else "reject"
+            io = self.media["i2s_out"]
+            io["running"] = False
+        else:
+            req_rate = _as_int(r.get("wired_req_rate"), 0)
+            req_bits = _as_int(r.get("wired_req_bits"), 0)
+            if in_rate > 0 and req_rate > in_rate:
+                wired_policy = "reject"
+            elif in_rate > 0:
+                wired_policy = "ok"
+                out_rate = req_rate or in_rate
+                out_bits = req_bits or in_bits
+            else:
+                out_rate = req_rate
+                out_bits = req_bits
+            io = self.media["i2s_out"]
+            io["running"] = bool(active and wired_policy == "ok" and out_rate > 0)
+            if io["running"]:
+                io["rate"] = out_rate
+                io["bits"] = out_bits
+                out_active = True
+            self.media["player"]["i2s"] = (src == "sd" and io["running"])
+            if src == "sd":
+                self.media["player"]["i2s_rate"] = out_rate if io["running"] else 0
+                self.media["player"]["i2s_bits"] = out_bits if io["running"] else 0
+        r.update({"in_rate": in_rate, "in_bits": in_bits,
+                  "out_rate": out_rate, "out_bits": out_bits,
+                  "active": active, "out_active": out_active,
+                  "bt_policy": bt_policy, "wired_policy": wired_policy})
+        if src != "sd":
+            pass
 
     def _demo_slotcfg(self, parts: list[str]) -> None:
         if len(parts) < 2:

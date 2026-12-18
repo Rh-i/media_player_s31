@@ -12,6 +12,7 @@
 #include "board/board_cfg.hpp"
 #include "device/audio/media_player.h"
 #include "device/audio/audio_route.h"
+#include "device/audio/usb_wired_route.h"
 #include "device/bt/usbpods_asrc.h"
 #include "device/usb/usb_serial.h"
 #include "service/mode/input_mode.h"
@@ -37,6 +38,7 @@ Status app_init(void)
   usb_serial_init();
   audio_route_init();
   media_player_init();
+  usb_wired_route_init();
   codec_fdk_lock_init();
   bt_volume_init();
   codec_lhdc_lock_init();
@@ -107,8 +109,10 @@ Status app_init(void)
     return Status::IO_ERROR;
   }
 
+  /* FDK-AAC 解码单帧需要约 35 KiB 栈（见 CAacDecoder_DecodeFrame），
+     媒体任务统一给足 48 KiB，覆盖 M4A/ADTS AAC 解码路径。 */
   const BaseType_t media_created = xTaskCreatePinnedToCore(
-      media_task, "media", 24576, nullptr, 3, nullptr, 0);
+      media_task, "media", 49152, nullptr, 3, nullptr, 0);
   if (media_created != pdPASS)
   {
     ESP_LOGE(TAG, "create media task failed");
