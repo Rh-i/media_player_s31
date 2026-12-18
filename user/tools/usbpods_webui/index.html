@@ -431,43 +431,199 @@
     .meter-row .v { grid-column: 2; text-align: left; }
   }
 
-  /* media / SD / I2S / UART panel */
-  .route-panel .group-head { align-items: center; }
-  .route-grid { display: flex; flex-direction: column; gap: 10px; }
-  .route-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-  .route-label { min-width: 48px; color: var(--muted); font-size: 11px; display: inline-flex; gap: 4px; align-items: baseline; }
-  .route-label .en { font-size: 9px; }
-  .route-buttons { display: flex; gap: 6px; flex-wrap: wrap; }
-  .route-buttons .btn.active { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
-  .route-fmt { margin-left: auto; font-family: var(--mono); font-size: 12px; color: var(--text); }
-  .media-panel .group-head { align-items: center; flex-wrap: wrap; }
-  .media-panel .group-head h2 { flex: 1 1 auto; min-width: 120px; }
-  .media-panel .group-head .media-collapse { flex: none; }
+  /* media / routing / SD / I2S / UART panel */
+  [data-pro-panel="media"] { display: flex; flex-direction: column; gap: 16px; }
+  .route-panel {
+    position: relative; overflow: hidden; padding: 18px;
+    border: 1px solid var(--line); border-radius: 14px;
+    background: linear-gradient(180deg, var(--surface) 0%, var(--surface-2) 100%);
+  }
+  .route-panel::before {
+    content: ""; position: absolute; inset: 0 0 auto 0; height: 2px;
+    background: linear-gradient(90deg, var(--accent), transparent 65%); opacity: .85;
+  }
+  .route-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+  .route-eyebrow { display: block; font: 600 9px var(--mono); letter-spacing: .12em; color: var(--accent); }
+  .route-heading h2 { margin: 3px 0 0; font-size: 17px; line-height: 1.2; font-weight: 650; letter-spacing: -.01em; }
+  .route-heading h2 .en { display: inline; margin-left: 6px; font-size: 10px; font-weight: 400; color: var(--muted-2); }
+  .route-status {
+    max-width: 100%; padding: 5px 10px; border-radius: 999px;
+    border: 1px solid var(--line); background: var(--surface-3);
+    color: var(--muted); font: 10px/1.4 var(--mono); white-space: nowrap;
+  }
+  .route-board { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 14px; align-items: stretch; }
+  .route-side {
+    display: flex; flex-direction: column; gap: 10px; min-width: 0;
+    padding: 13px; border: 1px solid var(--line); border-radius: 11px; background: var(--surface-2);
+  }
+  .route-side-label { display: flex; align-items: baseline; gap: 6px; font-size: 11px; font-weight: 600; color: var(--text); }
+  .route-side-label small { font: 8.5px var(--mono); letter-spacing: .06em; color: var(--muted-2); font-weight: 400; }
+  .route-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); align-self: center; flex: none; }
+  .route-dot.out { background: var(--ok); box-shadow: 0 0 0 3px rgba(112, 189, 142, .14); }
+  .route-seg { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .route-side:last-child .route-seg { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .route-seg button {
+    display: flex; flex-direction: column; justify-content: center; gap: 2px;
+    min-width: 0; min-height: 52px; padding: 8px 9px; text-align: left;
+    border: 1px solid var(--line); border-radius: 8px; background: var(--surface);
+    transition: border-color .15s, background .15s, box-shadow .15s;
+  }
+  .route-seg button b { font-size: 11.5px; font-weight: 600; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .route-seg button span { font-size: 9.5px; color: var(--muted); line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .route-seg button:hover { border-color: var(--line-strong); background: var(--surface-3); }
+  .route-seg button.active { border-color: var(--accent); background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); }
+  .route-seg button.active b { color: var(--accent); }
+  .route-seg button:disabled { opacity: .35; cursor: not-allowed; }
+  .route-format-box {
+    margin-top: auto; display: flex; flex-direction: column; gap: 3px; min-width: 0;
+    padding: 9px 10px; border: 1px dashed var(--line); border-radius: 8px; background: var(--surface);
+  }
+  .route-format { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font: 600 14px/1.3 var(--mono); color: var(--text); }
+  .route-format .fmt-label { font-size: 10px; font-weight: 500; color: var(--muted); white-space: nowrap; }
+  .route-format .fmt-label .en { display: inline; margin-left: 3px; font-size: 8.5px; }
+  .route-format b { font-weight: 600; white-space: nowrap; }
+  .route-format-sub { font-size: 10px; color: var(--muted); line-height: 1.4; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .route-flow { display: grid; grid-template-rows: 1fr auto 1fr; place-items: center; min-width: 22px; color: var(--accent); }
+  .route-flow b { font-size: 17px; font-weight: 500; line-height: 1; }
+  .route-flow span { width: 1px; height: 100%; background: linear-gradient(var(--line), transparent); }
+  .route-flow span:last-child { background: linear-gradient(transparent, var(--line)); }
+  .route-note {
+    display: flex; align-items: flex-start; gap: 8px; margin-top: 12px; padding: 8px 11px;
+    border: 1px solid var(--line); border-radius: 9px; background: var(--surface-2);
+    color: var(--muted); font-size: 11px; line-height: 1.5;
+  }
+  .route-note::before {
+    content: "i"; flex: none; width: 15px; height: 15px; margin-top: 1px; border-radius: 50%;
+    display: grid; place-items: center; font: 700 9px var(--mono);
+    background: var(--accent-soft); color: var(--accent);
+  }
+  .route-note.warn { border-color: rgba(213, 170, 98, .38); background: rgba(213, 170, 98, .07); color: var(--warn); }
+  .route-note.warn::before { content: "!"; background: rgba(213, 170, 98, .16); color: var(--warn); }
+  .route-note.bad { border-color: rgba(212, 122, 122, .4); background: rgba(212, 122, 122, .07); color: var(--bad); }
+  .route-note.bad::before { content: "!"; background: rgba(212, 122, 122, .16); color: var(--bad); }
+
+  .media-dashboard { display: grid; grid-template-columns: minmax(0, 1.04fr) minmax(0, .96fr); gap: 16px; align-items: start; }
+  .media-col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+  .media-panel { margin: 0; border-radius: 12px; }
+  .media-panel .group-head {
+    display: flex; align-items: center; gap: 9px; flex-wrap: nowrap;
+    padding: 11px 13px; border-bottom: 1px solid var(--line);
+    background: linear-gradient(180deg, var(--surface) 0%, var(--surface-2) 100%);
+  }
+  .media-panel.is-collapsed .group-head { border-bottom-color: transparent; }
+  .media-title { display: flex; align-items: center; gap: 9px; flex: 1 1 auto; min-width: 0; }
+  .media-title h2 { display: flex; flex-direction: column; gap: 1px; margin: 0; font-size: 13px; font-weight: 600; line-height: 1.25; min-width: 0; }
+  .media-title h2 .en { display: block; margin: 0; font-size: 9px; font-weight: 400; }
+  .media-badge {
+    width: 30px; height: 30px; flex: none; display: grid; place-items: center;
+    border: 1px solid var(--line); border-radius: 8px;
+    background: var(--accent-soft); color: var(--accent);
+    font: 700 8.5px var(--mono); letter-spacing: .02em;
+  }
+  .media-badge.sd { background: rgba(213, 170, 98, .1); color: var(--warn); }
+  .media-badge.out { background: rgba(112, 189, 142, .1); color: var(--ok); }
+  .media-status {
+    max-width: 42%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    text-align: right; color: var(--muted); font: 10px var(--mono);
+  }
+  .media-collapse {
+    flex: none; min-height: 28px; padding: 3px 9px; border-radius: 999px;
+    border-color: var(--line); background: var(--surface-2); font-size: 10px;
+  }
+  .media-collapse:hover { background: var(--surface-3); }
+  .media-panel .group-body { padding: 14px; }
   .media-panel .group-body[hidden] { display: none; }
-  .media-subhead { display: flex; align-items: center; gap: 6px; margin: 14px 0 6px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 12px; font-weight: 600; }
-  .media-subhead .en { font-weight: 400; font-size: 10px; }
+  .media-hint {
+    display: flex; flex-direction: column; gap: 2px; margin: 0 0 10px; padding: 9px 10px;
+    border: 1px solid var(--line); border-radius: 9px; background: var(--surface-2);
+    color: var(--muted); font-size: 10.5px; line-height: 1.55;
+  }
+  .media-hint.compact { margin-top: 6px; margin-bottom: 2px; padding: 7px 9px; }
+  .media-hint .en { display: none; }
+  .media-hint code { padding: 1px 4px; border-radius: 4px; background: var(--surface-3); color: var(--text); font: 10px var(--mono); }
+  .media-listing-note { min-height: 16px; margin: 2px 0 4px; color: var(--muted); font-size: 10.5px; }
+  .media-toolbar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+  .media-actions { display: flex; gap: 6px; flex-wrap: wrap; margin: 10px 0 0; }
+  .media-inline { display: flex; gap: 8px; align-items: flex-end; flex-wrap: wrap; margin: 8px 0 0; }
+  .media-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(138px, 1fr)); gap: 10px; align-items: end; margin-top: 10px; }
+  .media-form-uart { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .media-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; color: var(--muted); font-size: 10px; }
+  .media-field > span { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; }
+  .media-field > span .en { display: inline; margin: 0; font-size: 8.5px; }
+  .media-field-grow { grid-column: 1 / -1; }
+  .media-field select, .media-input {
+    width: 100%; min-width: 0; min-height: 34px; padding: 6px 8px;
+    border: 1px solid var(--line); border-radius: 7px;
+    background: var(--surface-2); color: var(--text);
+    font: 11px var(--mono);
+  }
+  .media-field select:focus, .media-input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+  .media-send-row { display: flex; gap: 6px; align-items: center; }
+  .media-send-row .media-input { flex: 1 1 auto; }
+  .media-send-row .btn { flex: none; min-height: 34px; }
+  .media-mini-field { display: inline-flex; flex-direction: column; gap: 3px; color: var(--muted); font-size: 10px; }
+  .media-mini-field .en { display: inline; margin-left: 3px; font-size: 8.5px; }
+  .media-mini-field .media-input { width: auto !important; }
+  .media-filebar {
+    display: flex; flex-direction: column; gap: 8px; margin-top: 10px; padding: 10px;
+    border: 1px solid var(--line); border-radius: 9px; background: var(--surface-2);
+  }
+  .media-filebar .media-field { width: 100%; }
+  .media-filebar-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+  .media-readouts { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+  .media-readout {
+    margin-top: 8px; padding: 7px 9px; border: 1px solid var(--line); border-radius: 8px;
+    background: var(--surface-2); color: var(--muted); font: 10.5px/1.5 var(--mono);
+    overflow-wrap: anywhere;
+  }
+  .media-readout:empty { display: none; }
+  .media-readout .en { display: none; }
+  .media-subhead {
+    display: flex; align-items: center; gap: 7px; flex-wrap: wrap;
+    margin: 16px 0 0; padding-top: 13px; border-top: 1px solid var(--line);
+    font-size: 12px; font-weight: 600;
+  }
+  .media-subhead .en { display: inline; margin: 0; font-size: 9.5px; font-weight: 400; }
   .media-subhead .spacer { flex: 1; }
-  #route-note.warn { color: var(--warn); }
-  #route-note.bad { color: var(--bad); }
-  .sd-list { border: 1px solid var(--line); border-radius: 8px; overflow: hidden; margin-top: 10px; background: var(--surface-2); }
-  .sd-item { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 10px; align-items: center; padding: 8px 10px; border-bottom: 1px solid var(--line); font-size: 12px; }
+  .media-subhead-status { color: var(--muted); font: 10px var(--mono); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sd-list { margin-top: 6px; border: 1px solid var(--line); border-radius: 9px; overflow: hidden; background: var(--surface-2); }
+  .sd-item { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 10px; align-items: center; padding: 9px 11px; border-bottom: 1px solid var(--line); font-size: 12px; transition: background .12s; }
   .sd-item:last-child { border-bottom: 0; }
   .sd-item .name { font-family: var(--mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .media-actions { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0; }
-  .media-inline { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 8px 0; }
-  .media-inline label { color: var(--muted); font-size: 11px; display: inline-flex; gap: 5px; align-items: center; }
-  .media-input { min-height: 32px; padding: 5px 8px; border: 1px solid var(--line); background: var(--surface-2); color: var(--text); border-radius: 6px; font-family: var(--mono); font-size: 11px; min-width: 0; }
-  .media-pre { white-space: pre-wrap; word-break: break-all; font-family: var(--mono); font-size: 11px; line-height: 1.5; background: var(--surface-2); border: 1px solid var(--line); padding: 10px; border-radius: 6px; max-height: 300px; overflow: auto; margin-top: 8px; }
-  .media-split { align-items: start; }
-  .sd-breadcrumb { display: flex; align-items: center; gap: 2px; flex-wrap: wrap; font-family: var(--mono); font-size: 11px; margin: 8px 0; min-height: 28px; }
-  .sd-breadcrumb button { border: 0; background: transparent; color: var(--accent); padding: 3px 5px; cursor: pointer; border-radius: 4px; font-family: var(--mono); font-size: 11px; }
-  .sd-breadcrumb button:hover { background: var(--surface-3); }
-  .sd-breadcrumb .sep { color: var(--muted-2); }
   .sd-item[data-media-action] { cursor: pointer; }
   .sd-item[data-media-action]:hover { background: var(--surface-3); }
   .sd-parent .name { color: var(--accent); }
-  .sd-details { margin-top: 8px; color: var(--muted); font-size: 11px; }
+  .sd-breadcrumb { display: flex; align-items: center; gap: 2px; flex-wrap: wrap; font-family: var(--mono); font-size: 11px; margin: 0 0 4px; min-height: 26px; }
+  .sd-breadcrumb button { border: 0; background: transparent; color: var(--accent); padding: 3px 5px; cursor: pointer; border-radius: 4px; font-family: var(--mono); font-size: 11px; }
+  .sd-breadcrumb button:hover { background: var(--surface-3); }
+  .sd-breadcrumb .sep { color: var(--muted-2); }
+  .sd-details { margin-top: 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface-2); color: var(--muted); font-size: 11px; }
   .sd-details summary { cursor: pointer; user-select: none; }
+  .media-pre { white-space: pre-wrap; word-break: break-all; font-family: var(--mono); font-size: 11px; line-height: 1.5; background: var(--surface-2); border: 1px solid var(--line); padding: 10px; border-radius: 8px; max-height: 300px; overflow: auto; margin-top: 8px; }
+  .codec-panel .group-body { padding: 14px; }
+  .codec-panel #codec-panels .group { margin-bottom: 0; border-radius: 9px; background: var(--surface-2); }
+  .codec-panel .codec-split { gap: 14px; }
+  .codec-panel .codec-split > div { gap: 14px; }
+
+  @media (max-width: 900px) {
+    .media-dashboard { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 720px) {
+    .route-board { grid-template-columns: 1fr; }
+    .route-flow { display: none; }
+    .media-panel .group-head { flex-wrap: wrap; }
+    .media-title { flex: 1 1 100%; }
+    .media-status { order: 3; flex: 1 1 auto; max-width: calc(100% - 96px); text-align: left; }
+    .media-collapse { order: 2; }
+    .media-form, .media-form-uart { grid-template-columns: 1fr; }
+    .media-field-grow { grid-column: auto; }
+  }
+  @media (max-width: 520px) {
+    .route-panel { padding: 14px; }
+    .route-seg, .route-side:last-child .route-seg { grid-template-columns: 1fr; }
+    .route-seg button { flex-direction: row; align-items: baseline; justify-content: flex-start; gap: 7px; min-height: 40px; }
+    .media-toolbar .btn, .media-filebar-actions .btn { flex: 1 1 auto; }
+  }
 </style>
 </head>
 <body data-view="simple">
@@ -561,7 +717,6 @@
     <nav class="pro-tabs" aria-label="详细参数页面 / Detailed parameter pages">
       <button type="button" data-pro-tab="overview" aria-current="page">概览 <small>Overview</small></button>
       <button type="button" data-pro-tab="diagnostics">诊断 <small>Diagnostics</small></button>
-      <button type="button" data-pro-tab="codec">编码设置 <small>Codec settings</small></button>
       <button type="button" data-pro-tab="media">媒体 <small>Media</small></button>
     </nav>
 
@@ -609,160 +764,195 @@
       </div>
     </div>
 
-    <div data-pro-panel="codec" hidden>
-      <div id="codec-panels"></div>
-    </div>
-
     <div data-pro-panel="media" hidden>
-      <div class="group route-panel">
-        <div class="group-head">
-          <h2>媒体路由 <span class="en">Media routing</span></h2>
-          <span class="spacer"></span>
-          <span class="dim mono" id="route-status-line" style="font-size:11px">--</span>
+      <section class="route-panel" aria-label="媒体路由 / Media routing">
+        <div class="route-top">
+          <div class="route-heading">
+            <span class="route-eyebrow">MEDIA ROUTING · 独占输入 / 输出</span>
+            <h2>音源路由 <span class="en">Input → Output</span></h2>
+          </div>
+          <div class="route-status" id="route-status-line">--</div>
         </div>
-        <div class="group-body">
-          <div class="route-grid">
-            <div class="route-row">
-              <span class="route-label"><span class="zh">输入</span><span class="en">Input</span></span>
-              <div class="route-buttons" role="group" aria-label="输入选择 / Input selection">
-                <button class="btn small" type="button" data-media-action="route-src" data-src="usb">UAC2<span class="en">USB</span></button>
-                <button class="btn small" type="button" data-media-action="route-src" data-src="i2s">I2S + UART</button>
-                <button class="btn small" type="button" data-media-action="route-src" data-src="sd">SD 卡<span class="en">SD card</span></button>
-              </div>
-              <div class="route-fmt" id="route-input-fmt">输入 <span class="en">In</span>: -- kHz / -- bit</div>
+        <div class="route-board">
+          <div class="route-side">
+            <div class="route-side-label"><span class="route-dot"></span>输入 <small>INPUT · 三选一</small></div>
+            <div class="route-seg" role="group" aria-label="输入选择 / Input selection">
+              <button type="button" data-media-action="route-src" data-src="usb"><b>UAC2</b><span>USB 声卡</span></button>
+              <button type="button" data-media-action="route-src" data-src="i2s"><b>I2S + UART</b><span>外部数字输入</span></button>
+              <button type="button" data-media-action="route-src" data-src="sd"><b>SD 卡</b><span>本地文件</span></button>
             </div>
-            <div class="route-row">
-              <span class="route-label"><span class="zh">输出</span><span class="en">Output</span></span>
-              <div class="route-buttons" role="group" aria-label="输出选择 / Output selection">
-                <button class="btn small" type="button" data-media-action="route-sink" data-sink="bt">蓝牙 A2DP<span class="en">Bluetooth</span></button>
-                <button class="btn small" type="button" data-media-action="route-sink" data-sink="wired">有线 I2S<span class="en">Wired I2S</span></button>
-              </div>
-              <div class="route-fmt" id="route-output-fmt">输出 <span class="en">Out</span>: -- kHz / -- bit</div>
+            <div class="route-format-box">
+              <div class="route-format" id="route-input-fmt"><span class="fmt-label">输入 <span class="en">In</span></span><b>-- / --</b></div>
+              <div class="route-format-sub" id="route-input-meta">等待音源 / Waiting</div>
             </div>
           </div>
-          <div id="route-note" class="hint"></div>
+          <div class="route-flow" aria-hidden="true"><span></span><b>→</b><span></span></div>
+          <div class="route-side">
+            <div class="route-side-label"><span class="route-dot out"></span>输出 <small>OUTPUT · 二选一</small></div>
+            <div class="route-seg" role="group" aria-label="输出选择 / Output selection">
+              <button type="button" data-media-action="route-sink" data-sink="bt"><b>蓝牙 A2DP</b><span>无线耳机</span></button>
+              <button type="button" data-media-action="route-sink" data-sink="wired"><b>有线 I2S</b><span>I2S1 → DAC</span></button>
+            </div>
+            <div class="route-format-box">
+              <div class="route-format" id="route-output-fmt"><span class="fmt-label">输出 <span class="en">Out</span></span><b>-- / --</b></div>
+              <div class="route-format-sub" id="route-output-meta">等待输出 / Waiting</div>
+            </div>
+          </div>
         </div>
-      </div>
-      <div class="split media-split">
-        <div>
-          <div class="group media-panel" data-media-panel="uac2">
+        <div id="route-note" class="route-note" hidden></div>
+      </section>
+
+      <section class="group media-panel codec-panel" data-media-panel="codec">
+        <div class="group-head">
+          <div class="media-title">
+            <span class="media-badge out">BT</span>
+            <div><h2>蓝牙编码与格式 <span class="en">Bluetooth codec &amp; format</span></h2></div>
+          </div>
+          <span class="media-status" id="codec-panel-status">--</span>
+          <button class="btn small media-collapse" type="button" data-media-collapse="codec" aria-expanded="true">▾ 收起 <span class="en">Collapse</span></button>
+        </div>
+        <div class="group-body" data-media-panel-body="codec">
+          <div id="codec-panels"></div>
+        </div>
+      </section>
+
+      <div class="media-dashboard">
+        <div class="media-col">
+          <section class="group media-panel" data-media-panel="uac2">
             <div class="group-head">
-              <h2>UAC2 输入 <span class="en">USB UAC2 input</span></h2>
-              <span class="spacer"></span>
-              <span class="dim mono" id="uac2-status" style="font-size:11px">--</span>
-              <button class="btn small media-collapse" type="button" data-media-collapse="uac2" aria-expanded="true">收起 <span class="en">Collapse</span></button>
+              <div class="media-title">
+                <span class="media-badge">USB</span>
+                <div><h2>UAC2 输入 <span class="en">USB UAC2 input</span></h2></div>
+              </div>
+              <span class="media-status" id="uac2-status">--</span>
+              <button class="btn small media-collapse" type="button" data-media-collapse="uac2" aria-expanded="true">▾ 收起 <span class="en">Collapse</span></button>
             </div>
             <div class="group-body" data-media-panel-body="uac2">
-              <div class="hint"><span class="zh">UAC2 输入格式由主机协商（显示当前 rate/bit，不在本页选择）；路由到所选输出时只降采样，不升采样。</span><span class="en">Host-negotiated UAC2 format (display only). Selected output only downsamples.</span></div>
-              <div id="uac2-format-state" class="dim mono" style="font-size:11px">--</div>
+              <div class="media-hint"><span class="zh">UAC2 输入格式由主机协商（显示当前 rate/bit）；输出只降采样，不升采样。</span><span class="en">Host-negotiated format (display only). Outputs downsample only.</span></div>
+              <div id="uac2-format-state" class="media-readout">--</div>
               <div class="media-actions">
-                <button class="btn small" type="button" data-media-action="route-src" data-src="usb">选择为输入 <span class="en">Use as input</span></button>
+                <button class="btn small primary" type="button" data-media-action="route-src" data-src="usb">选择为输入 <span class="en">Use as input</span></button>
               </div>
             </div>
-          </div>
-          <div class="group media-panel" data-media-panel="sd">
+          </section>
+
+          <section class="group media-panel" data-media-panel="sd">
             <div class="group-head">
-              <h2>SD 卡输入 <span class="en">SD card input</span></h2>
-              <span class="spacer"></span>
-              <span class="dim mono" id="sd-status-line" style="font-size:11px">--</span>
-              <button class="btn small media-collapse" type="button" data-media-collapse="sd" aria-expanded="true">收起 <span class="en">Collapse</span></button>
+              <div class="media-title">
+                <span class="media-badge sd">SD</span>
+                <div><h2>SD 卡输入 <span class="en">SD card input</span></h2></div>
+              </div>
+              <span class="media-status" id="sd-status-line">--</span>
+              <button class="btn small media-collapse" type="button" data-media-collapse="sd" aria-expanded="true">▾ 收起 <span class="en">Collapse</span></button>
             </div>
             <div class="group-body" data-media-panel-body="sd">
-              <div class="media-actions">
+              <div class="media-toolbar">
                 <button class="btn small primary" type="button" data-media-action="sd-mount">挂载 <span class="en">Mount</span></button>
                 <button class="btn small" type="button" data-media-action="sd-umount">卸载 <span class="en">Unmount</span></button>
                 <button class="btn small" type="button" data-media-action="sd-refresh">刷新状态 <span class="en">Refresh</span></button>
               </div>
               <div class="sd-breadcrumb" id="sd-breadcrumb"></div>
-              <div id="sd-listing-note" class="hint"></div>
+              <div id="sd-listing-note" class="media-listing-note"></div>
               <div id="sd-entries" class="sd-list"></div>
-              <div class="media-inline">
-                <label>选中文件 <input class="media-input" id="sd-path-input" style="flex:1 1 220px" placeholder="点击文件或输入 /sdcard/..."></label>
-                <button class="btn small" type="button" data-media-action="sd-read">读取前 256 B <span class="en">Read file</span></button>
-                <button class="btn small" type="button" data-media-action="media-play">播放音频 <span class="en">Play</span></button>
-                <button class="btn small" type="button" data-media-action="media-stop">停止 <span class="en">Stop</span></button>
+              <div class="media-filebar">
+                <label class="media-field media-field-grow"><span>选中文件 <span class="en">Selected file</span></span>
+                  <input class="media-input" id="sd-path-input" placeholder="点击文件或输入 /sdcard/...">
+                </label>
+                <div class="media-filebar-actions">
+                  <button class="btn small" type="button" data-media-action="sd-read">读取前 256 B <span class="en">Read</span></button>
+                  <button class="btn small primary" type="button" data-media-action="media-play">播放音频 <span class="en">Play</span></button>
+                  <button class="btn small" type="button" data-media-action="media-stop">停止 <span class="en">Stop</span></button>
+                </div>
               </div>
               <details class="sd-details">
                 <summary>分段读取 / Read a range</summary>
                 <div class="media-inline">
-                  <label>偏移 <input class="media-input" id="sd-read-offset" type="number" min="0" value="0" style="width:88px"></label>
-                  <label>长度 <input class="media-input" id="sd-read-length" type="number" min="1" max="256" value="256" style="width:76px"></label>
+                  <label class="media-mini-field"><span>偏移 <span class="en">Offset</span></span><input class="media-input" id="sd-read-offset" type="number" min="0" value="0" style="width:92px"></label>
+                  <label class="media-mini-field"><span>长度 <span class="en">Length</span></span><input class="media-input" id="sd-read-length" type="number" min="1" max="256" value="256" style="width:80px"></label>
                   <button class="btn small" type="button" data-media-action="sd-read-range">读取指定范围 <span class="en">Read range</span></button>
                 </div>
               </details>
-              <div id="sd-read-meta" class="dim mono" style="font-size:11px"></div>
+              <div id="sd-read-meta" class="dim mono media-readout"></div>
               <pre class="media-pre" id="sd-read-preview" hidden></pre>
-              <div id="sd-aac-state" class="hint"></div>
+              <div id="sd-aac-state" class="media-readout"></div>
             </div>
-          </div>
+          </section>
         </div>
-        <div>
-          <div class="group media-panel" data-media-panel="i2s_uart">
+
+        <div class="media-col">
+          <section class="group media-panel" data-media-panel="i2s_uart">
             <div class="group-head">
-              <h2>外部 I2S + UART 输入 <span class="en">External I2S + UART input</span></h2>
-              <span class="spacer"></span>
-              <span class="dim mono" id="i2s-in-status" style="font-size:11px">--</span>
-              <button class="btn small media-collapse" type="button" data-media-collapse="i2s_uart" aria-expanded="true">收起 <span class="en">Collapse</span></button>
+              <div class="media-title">
+                <span class="media-badge">I2S</span>
+                <div><h2>外部 I2S + UART 输入 <span class="en">External I2S + UART input</span></h2></div>
+              </div>
+              <span class="media-status" id="i2s-in-status">--</span>
+              <button class="btn small media-collapse" type="button" data-media-collapse="i2s_uart" aria-expanded="true">▾ 收起 <span class="en">Collapse</span></button>
             </div>
             <div class="group-body" data-media-panel-body="i2s_uart">
-              <div class="hint"><span class="zh">I2S0 RX · BCLK=GPIO48 / WS=GPIO49 / DIN=GPIO50（可选 slave/master，最高 192k/24）</span><span class="en">I2S0 RX · BCLK=GPIO48 / WS=GPIO49 / DIN=GPIO50</span></div>
-              <div class="hint"><span class="zh">UART1 协调协议：发送 <code>SET I2S RATE &lt;hz&gt; BITS &lt;16|24&gt; ROLE &lt;master|slave&gt;</code>，外部设备回 <code>OK</code> 或 <code>ERR ...</code>（115200 8N1）。</span><span class="en">UART1: SET I2S RATE ... expects OK/ERR</span></div>
-              <div class="media-inline">
-                <label>角色 <select class="media-input" id="i2s-in-role"><option value="slave">slave</option><option value="master">master</option></select></label>
-                <label>采样率 <select class="media-input" id="i2s-in-rate"><option value="48000">48 kHz</option><option value="44100">44.1 kHz</option><option value="96000">96 kHz</option><option value="88200">88.2 kHz</option><option value="176400">176.4 kHz</option><option value="192000">192 kHz</option><option value="32000">32 kHz</option><option value="16000">16 kHz</option><option value="8000">8 kHz</option></select></label>
-                <label>位深 <select class="media-input" id="i2s-in-bits"><option value="16">16</option><option value="24">24</option></select></label>
+              <div class="media-hint">
+                <span class="zh">I2S0 RX · BCLK=GPIO48 / WS=GPIO49 / DIN=GPIO50（slave/master 可配，最高 192k/24）。UART1 协议：<code>SET I2S RATE &lt;hz&gt; BITS &lt;16|24&gt; ROLE &lt;master|slave&gt;</code> → 外部回 <code>OK</code>/<code>ERR</code>。</span>
+                <span class="en">I2S0 RX on GPIO48/49/50 (up to 192k/24). UART1: SET I2S RATE ... expects OK/ERR.</span>
+              </div>
+              <div class="media-form">
+                <label class="media-field"><span>角色 <span class="en">Role</span></span>
+                  <select class="media-input" id="i2s-in-role"><option value="slave">slave</option><option value="master">master</option></select>
+                </label>
+                <label class="media-field"><span>采样率 <span class="en">Rate</span></span>
+                  <select class="media-input" id="i2s-in-rate"><option value="48000">48 kHz</option><option value="44100">44.1 kHz</option><option value="96000">96 kHz</option><option value="88200">88.2 kHz</option><option value="176400">176.4 kHz</option><option value="192000">192 kHz</option><option value="32000">32 kHz</option><option value="16000">16 kHz</option><option value="8000">8 kHz</option></select>
+                </label>
+                <label class="media-field"><span>位深 <span class="en">Bits</span></span>
+                  <select class="media-input" id="i2s-in-bits"><option value="16">16</option><option value="24">24</option></select>
+                </label>
               </div>
               <div class="media-actions">
                 <button class="btn small primary" type="button" data-media-action="i2s-in-start">本地启动 <span class="en">Start local</span></button>
-                <button class="btn small primary" type="button" data-media-action="i2s-in-sync">UART 协商并启动 <span class="en">UART sync + start</span></button>
+                <button class="btn small primary" type="button" data-media-action="i2s-in-sync">UART 协商并启动 <span class="en">UART sync</span></button>
                 <button class="btn small" type="button" data-media-action="i2s-in-stop">停止 <span class="en">Stop</span></button>
                 <button class="btn small" type="button" data-media-action="i2s-in-read">读取一次 <span class="en">Read once</span></button>
               </div>
-              <div id="i2s-in-sync-state" class="dim mono" style="font-size:11px"></div>
-              <div id="i2s-in-last" class="dim mono" style="font-size:11px"></div>
-              <div class="media-subhead">UART1 外部串口 <span class="en">UART1 external</span> <span class="spacer"></span><span class="dim mono" id="uart1-status" style="font-size:11px">--</span></div>
-              <div class="hint"><span class="zh">UART1 · TX=GPIO51 / RX=GPIO52 · 8N1</span><span class="en">UART1 · TX=GPIO51 / RX=GPIO52 · 8N1</span></div>
-              <div class="media-inline">
-                <label>波特率 <input class="media-input" id="uart1-baud" type="number" value="115200" style="width:110px"></label>
-                <button class="btn small" type="button" data-media-action="uart1-init">设置 <span class="en">Apply</span></button>
+              <div class="media-readouts">
+                <div id="i2s-in-sync-state" class="media-readout"></div>
+                <div id="i2s-in-last" class="media-readout"></div>
               </div>
-              <div class="media-inline">
-                <input class="media-input" id="uart1-send-text" placeholder="发送文本 / Send text" style="flex:1 1 180px">
-                <button class="btn small primary" type="button" data-media-action="uart1-send">发送 <span class="en">Send</span></button>
-                <label>读取(ms) <input class="media-input" id="uart1-read-ms" type="number" value="100" min="1" max="1000" style="width:72px"></label>
-                <button class="btn small" type="button" data-media-action="uart1-read">读取 <span class="en">Read</span></button>
+              <div class="media-subhead">UART1 外部串口 <span class="en">UART1 external</span><span class="spacer"></span><span class="media-subhead-status" id="uart1-status">--</span></div>
+              <div class="media-hint compact"><span class="zh">UART1 · TX=GPIO51 / RX=GPIO52 · 8N1 · 115200</span><span class="en">UART1 · TX=GPIO51 / RX=GPIO52 · 8N1</span></div>
+              <div class="media-form media-form-uart">
+                <label class="media-field"><span>波特率 <span class="en">Baud</span></span>
+                  <div class="media-send-row"><input class="media-input" id="uart1-baud" type="number" value="115200"><button class="btn small" type="button" data-media-action="uart1-init">设置 <span class="en">Apply</span></button></div>
+                </label>
+                <label class="media-field"><span>读取 (ms) <span class="en">Read ms</span></span>
+                  <div class="media-send-row"><input class="media-input" id="uart1-read-ms" type="number" value="100" min="1" max="1000"><button class="btn small" type="button" data-media-action="uart1-read">读取 <span class="en">Read</span></button></div>
+                </label>
+                <label class="media-field media-field-grow"><span>发送文本 <span class="en">Send text</span></span>
+                  <div class="media-send-row"><input class="media-input" id="uart1-send-text" placeholder="发送文本 / Send text"><button class="btn small primary" type="button" data-media-action="uart1-send">发送 <span class="en">Send</span></button></div>
+                </label>
               </div>
-              <div id="uart1-last" class="dim mono" style="font-size:11px"></div>
+              <div id="uart1-last" class="media-readout" style="margin-top:8px"></div>
             </div>
-          </div>
-          <div class="group media-panel" data-media-panel="bt">
+          </section>
+
+          <section class="group media-panel" data-media-panel="wired">
             <div class="group-head">
-              <h2>蓝牙 A2DP 输出 <span class="en">Bluetooth A2DP output</span></h2>
-              <span class="spacer"></span>
-              <span class="dim mono" id="bt-out-status" style="font-size:11px">--</span>
-              <button class="btn small media-collapse" type="button" data-media-collapse="bt" aria-expanded="true">收起 <span class="en">Collapse</span></button>
-            </div>
-            <div class="group-body" data-media-panel-body="bt">
-              <div class="hint"><span class="zh">蓝牙输出格式由耳机/当前 codec 决定（显示 rate/bit）；采样率只降不升，唯一例外是 44.1k → 48k。</span><span class="en">Format follows negotiated codec (display only). Downsample-only; only 44.1k→48k exception.</span></div>
-              <div id="bt-format-state" class="dim mono" style="font-size:11px">--</div>
-              <div class="media-actions">
-                <button class="btn small" type="button" data-media-action="route-sink" data-sink="bt">选择为输出 <span class="en">Use as output</span></button>
+              <div class="media-title">
+                <span class="media-badge out">OUT</span>
+                <div><h2>有线 I2S 输出 <span class="en">Wired I2S output</span></h2></div>
               </div>
-            </div>
-          </div>
-          <div class="group media-panel" data-media-panel="wired">
-            <div class="group-head">
-              <h2>有线 I2S 输出 <span class="en">Wired I2S output</span></h2>
-              <span class="spacer"></span>
-              <span class="dim mono" id="i2s-out-status" style="font-size:11px">--</span>
-              <button class="btn small media-collapse" type="button" data-media-collapse="wired" aria-expanded="true">收起 <span class="en">Collapse</span></button>
+              <span class="media-status" id="i2s-out-status">--</span>
+              <button class="btn small media-collapse" type="button" data-media-collapse="wired" aria-expanded="true">▾ 收起 <span class="en">Collapse</span></button>
             </div>
             <div class="group-body" data-media-panel-body="wired">
-              <div class="hint"><span class="zh">I2S1 TX · BCLK=GPIO42 / WS=GPIO46 / DOUT=GPIO56（master，最高 192k/24）</span><span class="en">I2S1 TX · BCLK=GPIO42 / WS=GPIO46 / DOUT=GPIO56</span></div>
-              <div class="media-inline">
-                <label>目标采样率 <select class="media-input" id="i2s-out-rate"><option value="0" selected>跟随输入 / Auto</option><option value="44100">44.1 kHz</option><option value="48000">48 kHz</option><option value="88200">88.2 kHz</option><option value="96000">96 kHz</option><option value="176400">176.4 kHz</option><option value="192000">192 kHz</option><option value="32000">32 kHz</option><option value="16000">16 kHz</option><option value="8000">8 kHz</option></select></label>
-                <label>目标位深 <select class="media-input" id="i2s-out-bits"><option value="0" selected>跟随输入 / Auto</option><option value="16">16</option><option value="24">24</option></select></label>
-                <label>音量 <input class="media-input" id="i2s-out-vol" type="number" min="0" max="100" value="100" style="width:70px"></label>
+              <div class="media-hint"><span class="zh">I2S1 TX · BCLK=GPIO42 / WS=GPIO46 / DOUT=GPIO56（master，最高 192k/24）。目标采样率高于输入时拒绝输出，不升采样。</span><span class="en">I2S1 TX on GPIO42/46/56 (master, up to 192k/24). No upsampling.</span></div>
+              <div class="media-form">
+                <label class="media-field"><span>目标采样率 <span class="en">Target rate</span></span>
+                  <select class="media-input" id="i2s-out-rate"><option value="0" selected>跟随输入 / Auto</option><option value="44100">44.1 kHz</option><option value="48000">48 kHz</option><option value="88200">88.2 kHz</option><option value="96000">96 kHz</option><option value="176400">176.4 kHz</option><option value="192000">192 kHz</option><option value="32000">32 kHz</option><option value="16000">16 kHz</option><option value="8000">8 kHz</option></select>
+                </label>
+                <label class="media-field"><span>目标位深 <span class="en">Target bits</span></span>
+                  <select class="media-input" id="i2s-out-bits"><option value="0" selected>跟随输入 / Auto</option><option value="16">16</option><option value="24">24</option></select>
+                </label>
+                <label class="media-field"><span>音量 <span class="en">Volume</span></span>
+                  <input class="media-input" id="i2s-out-vol" type="number" min="0" max="100" value="100">
+                </label>
               </div>
               <div class="media-actions">
                 <button class="btn small primary" type="button" data-media-action="route-format-apply">应用有线格式 <span class="en">Apply format</span></button>
@@ -771,9 +961,9 @@
                 <button class="btn small" type="button" data-media-action="i2s-out-tone">测试音 1k/100ms <span class="en">Test tone</span></button>
                 <button class="btn small" type="button" data-media-action="i2s-out-stop">停止本地输出 <span class="en">Stop local</span></button>
               </div>
-              <div id="i2s-out-format-note" class="dim mono" style="font-size:11px"></div>
+              <div id="i2s-out-format-note" class="media-readout"></div>
             </div>
-          </div>
+          </section>
         </div>
       </div>
     </div>
@@ -909,7 +1099,7 @@
   let lastSdReadSig = "";
   let mediaControlsInit = false;
   const MEDIA_COLLAPSE_KEY = "usbpods.media.collapsed.v1";
-  const MEDIA_PANELS = ["uac2", "sd", "i2s_uart", "bt", "wired"];
+  const MEDIA_PANELS = ["codec", "uac2", "sd", "i2s_uart", "wired"];
 
   let view = "simple";
   try { view = localStorage.getItem("usbpods.view") || "simple"; } catch (e) {}
@@ -920,7 +1110,8 @@
   // into diagnostics so saved tabs still land somewhere useful.
   if (proTab === "signal") proTab = "overview";
   if (proTab === "memory" || proTab === "events") proTab = "diagnostics";
-  if (!["overview", "diagnostics", "codec", "media"].includes(proTab)) proTab = "overview";
+  if (proTab === "codec") proTab = "media";
+  if (!["overview", "diagnostics", "media"].includes(proTab)) proTab = "overview";
 
   // ---------------------------------------------------------------- theme
   function applyTheme(theme) {
@@ -1340,14 +1531,12 @@
   const PRO_TITLES = {
     overview: ["概览", "Overview"],
     diagnostics: ["诊断", "Diagnostics"],
-    codec: ["编码设置", "Codec settings"],
     media: ["媒体与外设", "Media & I/O"],
   };
   const PRO_SUBTITLES = {
     overview: "连接状态、信号链与关键指标。",
     diagnostics: "内存分布、任务与音频事件。",
-    codec: "按耳机能力选择编码、码率、采样率与位深。",
-    media: "读取 SD 卡内容，查看/控制外部 I2S0/I2S1 与 UART1。",
+    media: "选择输入/输出与蓝牙编码格式，浏览 SD 卡并控制外部 I2S0/I2S1 与 UART1。",
   };
 
   function setView(next) {
@@ -1861,6 +2050,9 @@
     const r = m.route || {};
     const metrics = s.metrics || {};
     const link = s.link || {};
+    const pl = m.player || {};
+    const iin = m.i2s_in || {};
+    const iout = m.i2s_out || {};
     const src = String(r.src || "usb");
     const sink = String(r.sink || "bt");
     const inRate = Number(r.in_rate) || 0;
@@ -1869,19 +2061,50 @@
     const outBits = Number(r.out_bits) || 0;
     const reqRate = Number(r.wired_req_rate) || 0;
     const reqBits = Number(r.wired_req_bits) || 0;
-    const srcLabel = { usb: "UAC2 / USB", i2s: "I2S + UART", sd: "SD 卡" }[src] || src;
+    const srcLabel = { usb: "UAC2", i2s: "I2S + UART", sd: "SD 卡" }[src] || src;
     const sinkLabel = { bt: "蓝牙 A2DP", wired: "有线 I2S" }[sink] || sink;
+    const codec = (link.codec && link.codec !== "none") ? link.codec : "未协商";
+    const codecRate = Number(metrics.codec_rate) || 0;
+    const codecBits = Number(metrics.codec_bits) || 0;
+    const reqTxt = `${reqRate ? khz(reqRate) + "Hz" : "跟随输入"} / ${reqBits ? reqBits + "bit" : "跟随输入"}`;
 
     if (el("route-status-line")) {
       el("route-status-line").textContent =
-        `${srcLabel} → ${sinkLabel} · ${r.active ? "输入活跃" : "输入空闲"} / ${r.out_active ? "输出活跃" : "输出等待"}`;
+        `${srcLabel} → ${sinkLabel} · ${r.active ? "输入活跃" : "输入空闲"} · ${r.out_active ? "输出活跃" : "输出等待"}`;
     }
     if (el("route-input-fmt")) {
-      el("route-input-fmt").innerHTML = `输入 <span class="en">In</span>: ${mediaFmt(inRate, inBits)}`;
+      el("route-input-fmt").innerHTML =
+        `<span class="fmt-label">输入 <span class="en">In</span></span><b>${mediaFmt(inRate, inBits)}</b>`;
     }
     if (el("route-output-fmt")) {
-      el("route-output-fmt").innerHTML = `输出 <span class="en">Out</span>: ${mediaFmt(outRate, outBits)}`;
+      el("route-output-fmt").innerHTML =
+        `<span class="fmt-label">输出 <span class="en">Out</span></span><b>${mediaFmt(outRate, outBits)}</b>`;
     }
+    if (el("route-input-meta")) {
+      let meta = "";
+      if (src === "usb") {
+        meta = `UAC2 · 主机协商${r.active ? " · streaming" : " · 空闲"}`;
+      } else if (src === "i2s") {
+        meta = `I2S0 ${iin.running ? "运行中" : "未启动"} · ${iin.role || "--"} · routed ${iin.routed || 0}`;
+      } else {
+        const mounted = !!(m.sd && m.sd.mounted);
+        const fmt = pl.format && pl.format !== "none" ? String(pl.format).toUpperCase() : "";
+        meta = pl.active
+          ? `SD 卡 · ${fmt} ${pl.playing ? "播放中" : "空闲"}`
+          : `SD 卡 · ${mounted ? "等待播放文件" : "未挂载"}`;
+      }
+      el("route-input-meta").textContent = meta;
+    }
+    if (el("route-output-meta")) {
+      let meta = "";
+      if (sink === "bt") {
+        meta = `蓝牙 ${link.connected ? "已连接" : "未连接"} · ${codec}${link.stream ? " · streaming" : ""}`;
+      } else {
+        meta = `有线 I2S · 目标 ${reqTxt} · ${iout.running ? "运行中" : "待机"}`;
+      }
+      el("route-output-meta").textContent = meta;
+    }
+
     document.querySelectorAll('[data-media-action="route-src"]').forEach((b) => {
       b.classList.toggle("active", b.dataset.src === src);
       b.setAttribute("aria-pressed", b.dataset.src === src ? "true" : "false");
@@ -1892,34 +2115,33 @@
     });
 
     let note = "";
-    let noteCls = "hint";
+    let noteCls = "";
     if (sink === "bt") {
       if (r.bt_policy === "reject") {
-        note = `不升采样：输入 ${mediaFmt(inRate, inBits)} 低于蓝牙 codec ${mediaFmt(outRate, outBits)}（仅允许 44.1k→48k 例外），蓝牙当前静音；请改有线或调整蓝牙 codec。`;
-        noteCls = "hint bad";
+        note = `不升采样：输入 ${mediaFmt(inRate, inBits)} 低于蓝牙 codec ${mediaFmt(outRate, outBits)}（仅允许 44.1k→48k 例外），蓝牙当前静音；请改有线或调整蓝牙编码。`;
+        noteCls = "bad";
       } else if (inRate === 44100 && outRate === 48000) {
-        note = "蓝牙 44.1k → 48k（唯一允许的升采样例外）。";
+        note = "蓝牙 44.1k → 48k（唯一允许的升采样例外）";
       } else if (inRate > 0 && outRate > 0 && outRate < inRate) {
         note = `蓝牙降采样：${mediaFmt(inRate, inBits)} → ${mediaFmt(outRate, outBits)}`;
-      } else if (outRate === 0) {
-        note = "蓝牙输出格式等待 codec 协商/耳机连接。";
+      } else if (link.connected && outRate === 0) {
+        note = "蓝牙输出格式等待 codec 协商完成";
       }
     } else {
       if (r.wired_policy === "reject") {
         note = `不升采样：有线目标 ${reqRate ? khz(reqRate) + "Hz" : "--"} 高于输入 ${inRate ? khz(inRate) + "Hz" : "--"}，输出静音；请降低目标采样率或选择“跟随输入”。`;
-        noteCls = "hint bad";
+        noteCls = "bad";
       } else if (inRate > 0 && outRate > 0) {
         const parts = [];
         if (outRate < inRate) parts.push(`有线降采样：${mediaFmt(inRate, inBits)} → ${mediaFmt(outRate, outBits)}`);
-        if (inBits === 24 && outBits === 16) parts.push("位深 24→16（降位深）");
-        if (inBits === 16 && outBits === 24) parts.push("位深 16→24（填充）");
+        if (inBits === 24 && outBits === 16) parts.push("位深 24→16");
+        if (inBits === 16 && outBits === 24) parts.push("位深 16→24 填充");
         note = parts.join(" · ");
-      } else {
-        note = "有线输出等待输入音频。";
       }
     }
     if (el("route-note")) {
-      el("route-note").className = noteCls;
+      el("route-note").hidden = !note;
+      el("route-note").className = "route-note" + (noteCls ? " " + noteCls : "");
       el("route-note").textContent = note;
     }
 
@@ -1930,23 +2152,18 @@
       el("uac2-status").textContent = `${src === "usb" ? (r.active ? "streaming" : "已选择") : "未选择"} · ${mediaFmt(usbRate, usbBits)}`;
     }
     if (el("uac2-format-state")) {
-      let usbTxt = `主机协商格式（只读）：${mediaFmt(usbRate, usbBits)} · UAC2 输入`;
+      let usbTxt = `主机协商格式（只读）：${mediaFmt(usbRate, usbBits)}`;
       if (Number(r.usb_out) > 0 || Number(r.usb_drop) > 0 || Number(r.usb_ur) > 0 || Number(r.usb_err) > 0) {
         usbTxt += ` · USB→有线 out=${r.usb_out || 0} drop=${r.usb_drop || 0} ur=${r.usb_ur || 0} err=${r.usb_err || 0}`;
       }
       el("uac2-format-state").textContent = usbTxt;
     }
 
-    // Bluetooth output card (codec-negotiated, display only)
-    const btRate = sink === "bt" ? outRate : (Number(metrics.codec_rate) || 0);
-    const btBits = sink === "bt" ? outBits : (Number(metrics.codec_bits) || 0);
-    const codec = link.codec || "none";
-    if (el("bt-out-status")) {
-      el("bt-out-status").textContent = `${link.connected ? "已连接" : "未连接"} · ${codec} · ${mediaFmt(btRate, btBits)}`;
-    }
-    if (el("bt-format-state")) {
-      el("bt-format-state").textContent =
-        `codec ${codec} · 输出 ${mediaFmt(btRate, btBits)} · ${link.connected ? (sink === "bt" ? (r.active ? "streaming" : "等待输入") : "未选择") : "等待蓝牙连接"}`;
+    // Bluetooth codec panel header summary (moved into Media tab)
+    if (el("codec-panel-status")) {
+      el("codec-panel-status").textContent = link.connected
+        ? `${codec} · ${mediaFmt(codecRate, codecBits)}`
+        : (link.codec && link.codec !== "none" ? `${codec} · 未连接` : "未连接");
     }
 
     // Wired output target controls: disable options above input rate (no upsampling)
@@ -1961,7 +2178,6 @@
       }
     }
     if (el("i2s-out-format-note")) {
-      const reqTxt = `${reqRate ? khz(reqRate) + "Hz" : "跟随输入"} / ${reqBits ? reqBits + "bit" : "跟随输入"}`;
       el("i2s-out-format-note").textContent =
         `目标 ${reqTxt} · 实际 ${mediaFmt(outRate, outBits)}${r.wired_policy === "reject" ? " · 目标高于输入（无效/静音）" : ""}`;
     }
@@ -1982,8 +2198,10 @@
     const btn = document.querySelector(`[data-media-collapse="${id}"]`);
     if (!body || !btn) return;
     body.hidden = !!collapsed;
+    const panel = btn.closest(".media-panel");
+    if (panel) panel.classList.toggle("is-collapsed", !!collapsed);
     btn.setAttribute("aria-expanded", collapsed ? "false" : "true");
-    btn.innerHTML = collapsed ? '展开 <span class="en">Expand</span>' : '收起 <span class="en">Collapse</span>';
+    btn.innerHTML = collapsed ? '▸ 展开 <span class="en">Expand</span>' : '▾ 收起 <span class="en">Collapse</span>';
   }
   function initMediaCollapse() {
     const map = loadMediaCollapse();

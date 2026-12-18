@@ -45,7 +45,7 @@ py user\tools\usbpods_webui\usbpods_webui.py --port COM5
 
 ## 功能
 
-- **界面**：普通使用 / 详细参数双视图；详细参数只有概览、诊断、编码设置三页。
+- **界面**：普通使用 / 详细参数双视图；详细参数为概览、诊断、媒体三页（原编码设置已并入媒体页的「蓝牙编码与格式」面板）。
 - **串口**：工具栏下拉或弹窗选择；自动发现、产品 CDC、稳定 by-id，调试口禁用。
 - **槽位**：4 个槽位选择、扫描、配对、连接、断开、一键重连、忘记、改名。
 - **编码**：SBC / AAC / AAC-ELD / LDAC / LHDC 开关；LDAC 330/660/990，
@@ -61,9 +61,9 @@ py user\tools\usbpods_webui\usbpods_webui.py --port COM5
   连接与设备信息；顶部和连接操作行都有断开/一键重连。
 - **详细参数**：
   - **概览**：信号链、CPU、编码耗时/超时、丢样、PCM 槽位、传输速率。
-  - **媒体与外设**：顶部“媒体路由”选择独占输入（`UAC2` / `I2S + UART` / `SD 卡`）与独占输出（`蓝牙 A2DP` / `有线 I2S`），显示输入/输出 kHz/bit；5 个面板（UAC2、SD、I2S+UART、蓝牙、有线）可手动折叠/展开，默认全展开，状态存 `localStorage`（`usbpods.media.collapsed.v1`），轮询/切换不会自动折叠。SD 卡挂载/面包屑目录浏览/分段读取/WAV、FLAC、MP3、AAC(ADTS)、M4A(MP4 AAC) 播放；I2S0 输入与 UART1 格式协商；有线目标采样率/位深可选（Auto 跟随输入；高于输入的采样率禁用；只降不升，蓝牙仅 44.1k→48k 例外）。动作：`sd_mount`、`sd_umount`、`sd_ls`、`sd_read`、`media_play`、`media_stop`、`route_select_input`、`route_select_output`、`route_set_format`、`i2s_in_start`、`i2s_in_sync`、`i2s_in_stop`、`i2s_in_read`、`i2s_out_start`、`i2s_out_stop`、`i2s_out_vol`、`i2s_out_tone`、`uart1_init`、`uart1_send`、`uart1_read`、`media_refresh`。
+  - **媒体与外设**：详细参数为「概览 / 诊断 / 媒体」三页；原「编码设置」页已并入「媒体」页的「蓝牙编码与格式」面板（编码开关、LDAC/LHDC 参数、主机格式、设备管理、当前连接）。顶部“媒体路由”选择独占输入（`UAC2` / `I2S + UART` / `SD 卡`）与独占输出（`蓝牙 A2DP` / `有线 I2S`），显示输入/输出 kHz/bit、蓝牙 codec 状态与策略告警；5 个面板（蓝牙编码、UAC2、SD、I2S+UART、有线 I2S）可手动折叠/展开，默认全展开，状态存 `localStorage`（`usbpods.media.collapsed.v1`），轮询/切换不会自动折叠。SD 卡挂载/面包屑目录浏览/分段读取/WAV、FLAC、MP3、AAC(ADTS)、M4A(MP4 AAC) 播放；I2S0 输入与 UART1 格式协商；有线目标采样率/位深可选（Auto 跟随输入；高于输入的采样率禁用；只降不升，蓝牙仅 44.1k→48k 例外）。动作：`sd_mount`、`sd_umount`、`sd_ls`、`sd_read`、`media_play`、`media_stop`、`route_select_input`、`route_select_output`、`route_set_format`、`i2s_in_start`、`i2s_in_sync`、`i2s_in_stop`、`i2s_in_read`、`i2s_out_start`、`i2s_out_stop`、`i2s_out_vol`、`i2s_out_tone`、`uart1_init`、`uart1_send`、`uart1_read`、`media_refresh`。
   - **诊断**：SRAM/IRAM/PSRAM/NVS（含动态 PCM 槽位池大小）、固件诊断命令（tasks/stats/btinfo/codec/store/slots/status）、主机日志、音频 trace；支持标记、暂停、导出、清空。
-  - **编码设置**：编码开关、LDAC/LHDC 码率与格式、TX 功率、主机格式、设备管理。
+  - **蓝牙编码与格式（位于媒体页）**：编码开关、LDAC/LHDC 码率与格式、TX 功率、主机格式、设备管理、当前连接。
 - **实时指标**：USB 速率/位深/声道、编码格式、流 kbps 或 SBC bitpool、
   CPU0/CPU1、SRAM/IRAM/PSRAM/NVS、`tx_pkts` / `push_drops` / `send_fails`。
 - **诊断**：诊断页按钮可直接读取 `tasks`（核心/优先级/CPU/栈）、`stats`、`store`、

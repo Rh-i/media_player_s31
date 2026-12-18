@@ -266,11 +266,16 @@ class SourceInvariantTests(unittest.TestCase):
         self.assertIn("49152", app)
         html = self.read("user/tools/usbpods_webui/index.html")
         for token in ("MEDIA_COLLAPSE_KEY", "usbpods.media.collapsed.v1",
-                      'data-media-collapse="uac2"', 'data-media-collapse="sd"',
-                      'data-media-collapse="i2s_uart"', 'data-media-collapse="bt"',
+                      'data-media-collapse="codec"', 'data-media-collapse="uac2"',
+                      'data-media-collapse="sd"', 'data-media-collapse="i2s_uart"',
                       'data-media-collapse="wired"', "route-input-fmt",
-                      "route-output-fmt", "(aac|m4a|wav|flac|mp3)"):
+                      "route-input-meta", "route-output-fmt", "route-output-meta",
+                      'id="codec-panels"', 'id="codec-panel-status"',
+                      "(aac|m4a|wav|flac|mp3)"):
             self.assertIn(token, html)
+        self.assertNotIn('data-pro-tab="codec"', html)
+        self.assertNotIn('data-pro-panel="codec"', html)
+        self.assertNotIn('id="bt-out-status"', html)
         py = self.read("user/tools/usbpods_webui/usbpods_webui.py")
         for token in ("_parse_route", "route_select_input", "route_select_output",
                       "route_set_format", "route stat"):
