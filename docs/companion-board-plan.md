@@ -6,17 +6,17 @@
 ESP32-S31-WROOM-3 / WT0132S31-S1
 ├── RGB565 并行接口（IOMUX） ── 方屏 FPC
 ├── I2C0 ────────────────────── 屏幕触摸（GPIO2/3 + INT GPIO4）
-├── I2C1 ────────────────────── MPU6050 + TCA9555（GPIO42/46，共享总线）
-├── TCA9555 INT ─────────────── GPIO57（开漏中断输入）
+├── I2C1 ────────────────────── MPU6050 + TCA9555（GPIO46/47，共享总线）
+├── TCA9555 INT ─────────────── GPIO48（开漏中断输入；紧邻 I2S0）
 ├── SDIO slot0 ──────────────── SD 卡（GPIO20–25）
-├── I2S0 ────────────────────── 外部音频输入（GPIO48/49/50，GPIO matrix）
-├── I2S1 ────────────────────── 有线音频输出 → DAC/耳放（GPIO53/54/55，GPIO matrix；紧邻 I2S0+UART）
-├── UART1 ───────────────────── 外部设备通信（GPIO51/52）
+├── I2S0 ────────────────────── 外部音频输入（GPIO49/50/51，GPIO matrix；紧邻 TCA9555）
+├── I2S1 ────────────────────── 有线音频输出 → DAC/耳放（GPIO54/55/56，GPIO matrix；紧邻 UART1）
+├── UART1 ───────────────────── 外部设备通信（GPIO52/53）
 ├── UART0 ───────────────────── CH343P → USB-C（烧录/日志）
 ├── HUSB 专用 USB ───────────── USB-C（UAC2+CDC+HID+OTA / ROM USB-OTG 烧录）
 ├── GPIO6 / GPIO7 ───────────── 电源键（内部上拉，LP 唤醒）/ PWR_HOLD
-├── GPIO47 ──────────────────── 电池分压 ADC（≤3.3 V）
-├── GPIO56 ──────────────────── 屏幕背光 PWM
+├── GPIO42 ──────────────────── 电池分压 ADC1_CH0（≤3.3 V）
+├── GPIO57 ──────────────────── 屏幕背光 PWM
 └── GPIO0/1 ─────────────────── 32.768 kHz RTC 晶振
 ```
 
@@ -32,14 +32,14 @@ ESP32-S31-WROOM-3 / WT0132S31-S1
 | 烧录 | 双路径：UART0 + CH343P（普通串口烧录/日志）和 HUSB ROM USB-OTG；两条路径互不占 GPIO |
 | HUSB 功能 | 产品口复用 UAC2 + CDC + HID + OTA；不做 OTG Host，不实现 FUSB 外部 PHY |
 | 外部 JTAG | 不使用；调试脚（pad JTAG 54–57）保留给烧录备注，不额外占扩展器 |
-| 低速 IO | TCA9555 16-bit I2C 扩展器 + INT（GPIO57），I2C 地址 0x20–0x27 |
+| 低速 IO | TCA9555 16-bit I2C 扩展器 + INT（GPIO48），I2C 地址 0x20–0x27 |
 | 电源键 | 软电源键：GPIO6 内部上拉、LP 可唤醒；短按休眠/唤醒，长按关机 |
 | 负载保持 | GPIO7 = PWR_HOLD，直接控负载开关/PMIC 使能，不放到扩展器 |
 | 拨轮 | A/B/S 接 TCA9555 P05/P06/P07，通过 INT 读取；若快速旋转丢步，备用安全 GPIO 仅剩 GPIO5 |
 | 指示灯 | 普通 LED，接 TCA9555 P10；不使用 WS2812（原固件的 GPIO19/37 可释放） |
-| 有线音频输出 | I2S1 TX（BCLK=GPIO53, WS=GPIO54, DOUT=GPIO55），最高 192k/24；与 I2S0 输入使用独立控制器/时钟；与 I2S0 48–50/UART1 51–52 连续 |
+| 有线音频输出 | I2S1 TX（BCLK=GPIO54, WS=GPIO55, DOUT=GPIO56），最高 192k/24；与 TCA 46–48 / I2S0 49–51 / UART1 52–53 形成连续 GPIO46–57 |
 | RTC | 单颗 32.768 kHz 晶振接 GPIO0/1 |
-| 电池检测 | GPIO47 ADC1 输入，电阻分压限制在 ≤3.3 V |
+| 电池检测 | GPIO42 ADC1_CH0 输入，电阻分压限制在 ≤3.3 V |
 
 ## 3. S31 引脚分配
 
@@ -62,28 +62,28 @@ USB 专用脚和 ANT 等非 GPIO）。
 | 37 / 38 / 39 | 空闲（strap） | 37 = JTAG select，38/39 = IDF boot select；保守保持高/勿强拉 |
 | 40 | RGB565 PCLK | LCD IOMUX；启动敏感，复位电平注意 |
 | 41 | NC | 未引出 |
-| 42 | I2C1 SDA | MPU6050 + TCA9555，需上拉；GPIO matrix |
+| 42 | 电池 ADC | ADC1_CH0，分压 ≤3.3 V |
 | 43 / 44 / 45 | RGB565 DE / HSYNC / VSYNC | LCD IOMUX |
-| 46 | I2C1 SCL | MPU6050 + TCA9555，需上拉；GPIO matrix |
-| 47 | 电池 ADC | ADC1_CH5，分压 ≤3.3 V |
-| 48 / 49 / 50 | I2S0 BCLK / WS / DIN | 外部音频输入（最高 192k/24，可通过 UART1 协商）；I2S 无固定 IOMUX，走 GPIO matrix |
-| 51 / 52 | UART1 TX / RX | 外部设备通信；GPIO matrix |
-| 53 / 54 / 55 | I2S1 BCLK / WS / DOUT | 有线音频输出（最高 192k/24）；GPIO matrix；与 I2S0 48–50、UART1 51–52 形成连续 GPIO48–55 |
-| 56 | 屏幕背光 PWM | LEDC；GPIO matrix |
-| 57 | TCA9555 INT | 开漏中断输入；启用内部/外部上拉 |
+| 46 | I2C1 SDA | MPU6050 + TCA9555，需上拉；GPIO matrix |
+| 47 | I2C1 SCL | MPU6050 + TCA9555，需上拉；GPIO matrix |
+| 48 | TCA9555 INT | 开漏中断输入；启用内部/外部上拉；紧邻 I2C1 46/47 |
+| 49 / 50 / 51 | I2S0 BCLK / WS / DIN | 外部音频输入（最高 192k/24，可通过 UART1 协商）；GPIO matrix；紧邻 TCA9555 |
+| 52 / 53 | UART1 TX / RX | 外部设备通信；GPIO matrix |
+| 54 / 55 / 56 | I2S1 BCLK / WS / DOUT | 有线音频输出（最高 192k/24）；GPIO matrix |
+| 57 | 屏幕背光 PWM | LEDC；GPIO matrix |
 | 58 / 59 | UART0 TX / RX | → CH343P RXD/TXD（烧录/日志） |
 | 60 | 空闲（strap） | boot strap，保持高/勿强拉 |
 | 61 | BOOT 键 | 下载 strap；拉低复位进入 ROM 下载 |
 | HUSB | 专用 USB_DP / USB_DM | 模块专用脚 40/41（64-pin 符号 33/34），不占 GPIO |
 | EN | 复位 | 专用 CHIP_PU，低有效，内部上拉 |
 
-空闲安全 GPIO：**5**（37/38/39/60 为 strap，不作普通安全余量；42/46 已分配给 I2C1，48–55 为连续音频/UART 总线，56 为背光 PWM）。
+空闲安全 GPIO：**5**（37/38/39/60 为 strap，不作普通安全余量；42 为电池 ADC，46–57 为连续 TCA9555 + I2S0 + UART1 + I2S1 外设总线及背光 PWM）。
 
-> 开发板 WT9932S31-TINY 上，GPIO46–57 位于 U5（DVP 2x9 排针焊盘，出厂未焊接）/DVP FPC 区域；外部音频/UART 连续集中在 GPIO48–55（I2S0 48–50、UART1 51–52、I2S1 53–55），使用这些接口需焊接 U5 排针或从对应焊盘引线。
+> 开发板 WT9932S31-TINY 上，GPIO46–57 位于 U5（DVP 2x9 排针焊盘，出厂未焊接）/DVP FPC 区域；外部扩展连续集中在 GPIO46–57（TCA9555 46–48、I2S0 49–51、UART1 52–53、I2S1 54–56、背光 PWM 57），使用这些接口需焊接 U5 排针或从对应焊盘引线。
 
 ## 4. TCA9555 分配
 
-I2C1 地址范围 0x20–0x27（A0–A2 按板级需要配置）；INT 为开漏输出到 GPIO57。
+I2C1 地址范围 0x20–0x27（A0–A2 按板级需要配置）；I2C1 使用 GPIO46/47，INT 为开漏输出到 GPIO48。
 
 | 扩展脚 | 功能 | 方向 | 备注 |
 |---|---|---|---|
@@ -112,7 +112,7 @@ I2C1 地址范围 0x20–0x27（A0–A2 按板级需要配置）；INT 为开漏
 - 短按：休眠/唤醒；GPIO6 是 LP GPIO，可作为低功耗唤醒源。
 - 长按：固件释放 GPIO7 `PWR_HOLD`，负载开关/PMIC 断电。
 - 开机：按键先使能电源，MCU 启动后把 GPIO7 拉高锁存；硬切断开关仍可独立断电。
-- 电池电压经电阻分压接入 GPIO47，确保最高电压 ≤3.3 V。
+- 电池电压经电阻分压接入 GPIO42，确保最高电压 ≤3.3 V。
 
 ## 6. 供电、CH343P 与烧录
 

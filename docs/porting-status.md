@@ -43,14 +43,17 @@
 | GPIO | 功能 | 方向 / 模式 | 配置项 / 代码位置 | 当前验证 |
 |---|---|---|---|---|
 | 0 / 1 | 未使用（DVP 摄像头 SCCB 预留） | — | — | — |
-| 48 | I2S0 输入 BCLK | 输入/输出（默认从机，可切主机） | `CONFIG_MEDIA_I2S_IN_BCLK_GPIO` | 已配置并启动，无外部音源 |
-| 49 | I2S0 输入 WS | 同上 | `CONFIG_MEDIA_I2S_IN_WS_GPIO` | 同上 |
-| 50 | I2S0 输入 DIN | 输入 | `CONFIG_MEDIA_I2S_IN_DIN_GPIO` | 同上 |
-| 51 | UART1 TX | 输出到外部设备 | `CONFIG_MEDIA_UART_EXT_TX_GPIO` | 已初始化，可发送 |
-| 52 | UART1 RX | 输入 | `CONFIG_MEDIA_UART_EXT_RX_GPIO` | 已初始化 |
-| 53 | I2S1 输出 BCLK | 输出（主机） | `CONFIG_MEDIA_I2S_OUT_BCLK_GPIO` | 已输出正弦测试音 |
-| 54 | I2S1 输出 WS | 输出 | `CONFIG_MEDIA_I2S_OUT_WS_GPIO` | 同上 |
-| 55 | I2S1 输出 DOUT | 输出到外部 DAC/耳放 | `CONFIG_MEDIA_I2S_OUT_DOUT_GPIO` | 同上 |
+| 46 / 47 / 48 | TCA9555 I2C1 SDA/SCL + INT（副机规划） | 开漏/输入 | 见 `docs/companion-board-plan.md` | 当前开发板未接 TCA9555 |
+| 49 | I2S0 输入 BCLK | 输入/输出（默认从机，可切主机） | `CONFIG_MEDIA_I2S_IN_BCLK_GPIO` | 已配置并启动，无外部音源 |
+| 50 | I2S0 输入 WS | 同上 | `CONFIG_MEDIA_I2S_IN_WS_GPIO` | 同上 |
+| 51 | I2S0 输入 DIN | 输入 | `CONFIG_MEDIA_I2S_IN_DIN_GPIO` | 同上 |
+| 52 | UART1 TX | 输出到外部设备 | `CONFIG_MEDIA_UART_EXT_TX_GPIO` | 已初始化，可发送 |
+| 53 | UART1 RX | 输入 | `CONFIG_MEDIA_UART_EXT_RX_GPIO` | 已初始化 |
+| 54 | I2S1 输出 BCLK | 输出（主机） | `CONFIG_MEDIA_I2S_OUT_BCLK_GPIO` | 已输出正弦测试音 |
+| 55 | I2S1 输出 WS | 输出 | `CONFIG_MEDIA_I2S_OUT_WS_GPIO` | 同上 |
+| 56 | I2S1 输出 DOUT | 输出到外部 DAC/耳放 | `CONFIG_MEDIA_I2S_OUT_DOUT_GPIO` | 同上 |
+| 57 | 屏幕背光 PWM（副机规划） | LEDC | 见 `docs/companion-board-plan.md` | 当前开发板未使用 |
+| 42 | 电池 ADC（副机规划） | ADC1_CH0 | 见 `docs/companion-board-plan.md` | 当前开发板未使用 |
 | -1 | 旋钮编码器 A | 禁用 | `CONFIG_MEDIA_ENC_A_GPIO=-1` | 暂不使用（WebUI 操作） |
 | -1 | 旋钮编码器 B | 禁用 | `CONFIG_MEDIA_ENC_B_GPIO=-1` | 同上 |
 | -1 | 旋钮编码器按键 S | 禁用 | `CONFIG_MEDIA_ENC_S_GPIO=-1` | 同上 |
@@ -70,7 +73,7 @@
 - SD 卡由开发板 3.3 V 供电，SD pad 使用片上 LDO channel 1 输出 1.8 V；开发板没有 CD/WP 引脚。
 - I2S0 默认角色为 **slave**（由外部设备提供 BCLK/WS），也可以运行时切换 master：`i2s in role master|slave`。
 - I2S1 固定为 master，用于有线输出。
-- 引脚已按 `docs/companion-board-plan.md` / `docs/pinout.html` 重分配：SD 20–25、I2S0 输入 48/49/50、UART1 51/52、I2S1 输出 53/54/55——外部音频/UART 连续集中在 GPIO48–55；开发板 GPIO46–57 在 U5（未焊接）/DVP 区域，需焊接 U5 或引线
+- 引脚已按 `docs/companion-board-plan.md` / `docs/pinout.html` 重分配：SD 20–25；外部扩展连续集中在 GPIO46–57：TCA9555 46/47/48（SDA/SCL/INT）、I2S0 输入 49/50/51、UART1 52/53、I2S1 输出 54/55/56、背光 PWM 57；电池 ADC 42；开发板 GPIO46–57 在 U5（未焊接）/DVP 区域，需焊接 U5 或引线
 - 规划中剩余安全空闲脚仅 GPIO5；未分配 IO2/3/12/16/17/18 等开发板排针脚；IO58/59 是 UART0 默认控制台脚；IO36–40、IO60/61 涉及 strap
 - 旧 USBPods 板使用的第二个 LED 脚 GPIO37 本板不驱动（`CONFIG_USBPODS_LED_GPIO_ALT=-1`）。
 
@@ -285,8 +288,10 @@ idf.py -p /dev/serial/by-id/usb-Espressif_USB_JTAG_serial_debug_unit_*-if00 flas
   - BT 输出节拍增加约 25 ms 预填提前量（仅蓝牙 sink），吸收 SD 读取/解码抖动；
   - AAC-ELD 编码批处理超时 25→60 ms，不再因 25 ms 抖动提前发 2AU 包；编码任务优先级 6→8；保持 3 AU/包。
   - 验证：M4A/96k FLAC 长播统计 p2(AU 包) 由 1–16/100 降到 0/100，`push_drops=0`、`send_fails=0`，文件 30s 完整播完。
-- **引脚分组**：为便于外部接线，外部音频/UART 全部集中在 GPIO48–55：
-  - I2S0 输入 BCLK/WS/DIN = GPIO48/49/50
-  - UART1 TX/RX = GPIO51/52
-  - I2S1 输出 BCLK/WS/DOUT = GPIO53/54/55
-  - 副机规划中释放的 GPIO42/46/56 改分配给 I2C1 SDA/SCL（42/46）与背光 PWM（56），TCA9555 INT 仍为 GPIO57；`Kconfig`/`sdkconfig.defaults`/WebUI 提示/`docs/pinout.html`/`docs/companion-board-plan.md` 已同步更新。
+- **引脚分组（连续 GPIO46–57）**：为便于外部接线，全部外部扩展聚合在 U5 的连续 12 脚 GPIO46–57：
+  - TCA9555：I2C1 SDA=GPIO46、SCL=GPIO47、INT=GPIO48
+  - I2S0 输入：BCLK=GPIO49、WS=GPIO50、DIN=GPIO51
+  - UART1：TX=GPIO52、RX=GPIO53
+  - I2S1 输出：BCLK=GPIO54、WS=GPIO55、DOUT=GPIO56
+  - 背光 PWM=GPIO57（副机）；电池 ADC=GPIO42（ADC1_CH0，副机）
+  - TCA9555+I2S0 连续占用 GPIO46–51；`Kconfig`/`sdkconfig.defaults`/WebUI 提示/`docs/pinout.html`/`docs/companion-board-plan.md` 已同步更新。

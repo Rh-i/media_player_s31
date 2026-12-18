@@ -310,20 +310,29 @@ class SourceInvariantTests(unittest.TestCase):
 
     def test_pin_grouping_defaults(self) -> None:
         cfg = self.read("sdkconfig.defaults.esp32s31")
-        for token in ("CONFIG_MEDIA_I2S_IN_BCLK_GPIO=48",
-                      "CONFIG_MEDIA_I2S_IN_WS_GPIO=49",
-                      "CONFIG_MEDIA_I2S_IN_DIN_GPIO=50",
-                      "CONFIG_MEDIA_UART_EXT_TX_GPIO=51",
-                      "CONFIG_MEDIA_UART_EXT_RX_GPIO=52",
-                      "CONFIG_MEDIA_I2S_OUT_BCLK_GPIO=53",
-                      "CONFIG_MEDIA_I2S_OUT_WS_GPIO=54",
-                      "CONFIG_MEDIA_I2S_OUT_DOUT_GPIO=55"):
+        for token in ("CONFIG_MEDIA_I2S_IN_BCLK_GPIO=49",
+                      "CONFIG_MEDIA_I2S_IN_WS_GPIO=50",
+                      "CONFIG_MEDIA_I2S_IN_DIN_GPIO=51",
+                      "CONFIG_MEDIA_UART_EXT_TX_GPIO=52",
+                      "CONFIG_MEDIA_UART_EXT_RX_GPIO=53",
+                      "CONFIG_MEDIA_I2S_OUT_BCLK_GPIO=54",
+                      "CONFIG_MEDIA_I2S_OUT_WS_GPIO=55",
+                      "CONFIG_MEDIA_I2S_OUT_DOUT_GPIO=56"):
             self.assertIn(token, cfg)
         self.assertNotIn("CONFIG_MEDIA_I2S_OUT_BCLK_GPIO=42", cfg)
-        self.assertNotIn("CONFIG_MEDIA_I2S_OUT_DOUT_GPIO=56", cfg)
+        self.assertNotIn("CONFIG_MEDIA_I2S_OUT_DOUT_GPIO=55", cfg)
         html = self.read("user/tools/usbpods_webui/index.html")
-        self.assertIn("BCLK=GPIO53 / WS=GPIO54 / DOUT=GPIO55", html)
-        self.assertIn("I2S0 RX on GPIO48/49/50", html)
+        self.assertIn("BCLK=GPIO54 / WS=GPIO55 / DOUT=GPIO56", html)
+        self.assertIn("I2S0 RX on GPIO49/50/51", html)
+        self.assertIn("UART1 · TX=GPIO52 / RX=GPIO53", html)
+        pinout = self.read("docs/pinout.html")
+        for token in ('["GPIO46","I2C1_SDA"', '["GPIO47","I2C1_SCL"',
+                      '["GPIO48","EXP_INT"', '["GPIO49","I2S0_BCLK"',
+                      '["GPIO50","I2S0_WS"', '["GPIO51","I2S0_DIN"',
+                      '["GPIO52","UART1_TX"', '["GPIO53","UART1_RX"',
+                      '["GPIO54","I2S1_BCLK"', '["GPIO55","I2S1_WS"',
+                      '["GPIO56","I2S1_DOUT"'):
+            self.assertIn(token, pinout)
 
     def test_lhdc_rollback_boundaries(self) -> None:
         cfg = self.read("sdkconfig.defaults.esp32s31")

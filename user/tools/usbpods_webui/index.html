@@ -910,8 +910,8 @@
         </div>
         <div class="group-body" data-media-panel-body="i2s_uart">
           <div class="media-hint">
-            <span class="zh">I2S0 RX · BCLK=GPIO48 / WS=GPIO49 / DIN=GPIO50（slave/master 可配，最高 192k/24）。UART1 协议：<code>SET I2S RATE &lt;hz&gt; BITS &lt;16|24&gt; ROLE &lt;master|slave&gt;</code> → 外部回 <code>OK</code>/<code>ERR</code>。</span>
-            <span class="en">I2S0 RX on GPIO48/49/50 (up to 192k/24). UART1: SET I2S RATE ... expects OK/ERR.</span>
+            <span class="zh">I2S0 RX · BCLK=GPIO49 / WS=GPIO50 / DIN=GPIO51（slave/master 可配，最高 192k/24）。UART1 协议：<code>SET I2S RATE &lt;hz&gt; BITS &lt;16|24&gt; ROLE &lt;master|slave&gt;</code> → 外部回 <code>OK</code>/<code>ERR</code>。</span>
+            <span class="en">I2S0 RX on GPIO49/50/51 (up to 192k/24). UART1: SET I2S RATE ... expects OK/ERR.</span>
           </div>
           <div class="media-form">
             <label class="media-field"><span>角色 <span class="en">Role</span></span>
@@ -935,7 +935,7 @@
             <div id="i2s-in-last" class="media-readout"></div>
           </div>
           <div class="media-subhead">UART1 外部串口 <span class="en">UART1 external</span><span class="spacer"></span><span class="media-subhead-status" id="uart1-status">--</span></div>
-          <div class="media-hint compact"><span class="zh">UART1 · TX=GPIO51 / RX=GPIO52 · 8N1 · 115200</span><span class="en">UART1 · TX=GPIO51 / RX=GPIO52 · 8N1</span></div>
+          <div class="media-hint compact"><span class="zh">UART1 · TX=GPIO52 / RX=GPIO53 · 8N1 · 115200</span><span class="en">UART1 · TX=GPIO52 / RX=GPIO53 · 8N1</span></div>
           <div class="media-form media-form-uart">
             <label class="media-field"><span>波特率 <span class="en">Baud</span></span>
               <div class="media-send-row"><input class="media-input" id="uart1-baud" type="number" value="115200"><button class="btn small" type="button" data-media-action="uart1-init">设置 <span class="en">Apply</span></button></div>
@@ -1003,7 +1003,7 @@
           <button class="btn small media-collapse" type="button" data-media-collapse="wired" aria-expanded="true">▾ 收起 <span class="en">Collapse</span></button>
         </div>
         <div class="group-body" data-media-panel-body="wired">
-          <div class="media-hint"><span class="zh">I2S1 TX · BCLK=GPIO53 / WS=GPIO54 / DOUT=GPIO55（master，最高 192k/24）。目标采样率高于输入时拒绝输出，不升采样。</span><span class="en">I2S1 TX on GPIO53/54/55 (master, up to 192k/24). No upsampling.</span></div>
+          <div class="media-hint"><span class="zh">I2S1 TX · BCLK=GPIO54 / WS=GPIO55 / DOUT=GPIO56（master，最高 192k/24）。目标采样率高于输入时拒绝输出，不升采样。</span><span class="en">I2S1 TX on GPIO54/55/56 (master, up to 192k/24). No upsampling.</span></div>
           <div class="media-form">
             <label class="media-field"><span>目标采样率 <span class="en">Target rate</span></span>
               <select class="media-input" id="i2s-out-rate"><option value="0" selected>跟随输入 / Auto</option><option value="44100">44.1 kHz</option><option value="48000">48 kHz</option><option value="88200">88.2 kHz</option><option value="96000">96 kHz</option><option value="176400">176.4 kHz</option><option value="192000">192 kHz</option><option value="32000">32 kHz</option><option value="16000">16 kHz</option><option value="8000">8 kHz</option></select>

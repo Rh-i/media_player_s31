@@ -34,17 +34,17 @@ menu "USBPods S31 Board"
     config MEDIA_I2S_IN_BCLK_GPIO
         int "I2S0 input BCLK GPIO (plan default)"
         range 0 61
-        default 48
+        default 49
 
     config MEDIA_I2S_IN_WS_GPIO
         int "I2S0 input WS GPIO"
         range 0 61
-        default 49
+        default 50
 
     config MEDIA_I2S_IN_DIN_GPIO
         int "I2S0 input DIN GPIO"
         range 0 61
-        default 50
+        default 51
 
     config MEDIA_I2S_IN_DEFAULT_MASTER
         bool "Start I2S0 input as master (default is slave)"
@@ -56,27 +56,27 @@ menu "USBPods S31 Board"
     config MEDIA_I2S_OUT_BCLK_GPIO
         int "I2S1 output BCLK GPIO (wired audio)"
         range 0 61
-        default 53
+        default 54
 
     config MEDIA_I2S_OUT_WS_GPIO
         int "I2S1 output WS GPIO (wired audio)"
         range 0 61
-        default 54
+        default 55
 
     config MEDIA_I2S_OUT_DOUT_GPIO
         int "I2S1 output DOUT GPIO (wired audio)"
         range 0 61
-        default 55
+        default 56
 
     config MEDIA_UART_EXT_TX_GPIO
         int "UART1 external TX GPIO"
         range 0 61
-        default 51
+        default 52
 
     config MEDIA_UART_EXT_RX_GPIO
         int "UART1 external RX GPIO"
         range 0 61
-        default 52
+        default 53
 
     config MEDIA_ENC_A_GPIO
         int "Rotary encoder A GPIO (PCNT, -1 disables)"

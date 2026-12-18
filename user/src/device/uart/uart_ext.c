@@ -17,10 +17,10 @@
 static const char *TAG = "uart_ext";
 
 #ifndef CONFIG_MEDIA_UART_EXT_TX_GPIO
-#define CONFIG_MEDIA_UART_EXT_TX_GPIO 51
+#define CONFIG_MEDIA_UART_EXT_TX_GPIO 52
 #endif
 #ifndef CONFIG_MEDIA_UART_EXT_RX_GPIO
-#define CONFIG_MEDIA_UART_EXT_RX_GPIO 52
+#define CONFIG_MEDIA_UART_EXT_RX_GPIO 53
 #endif
 
 static bool s_ready;

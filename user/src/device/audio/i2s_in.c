@@ -15,13 +15,13 @@
 static const char *TAG = "i2s_in";
 
 #ifndef CONFIG_MEDIA_I2S_IN_BCLK_GPIO
-#define CONFIG_MEDIA_I2S_IN_BCLK_GPIO 48
+#define CONFIG_MEDIA_I2S_IN_BCLK_GPIO 49
 #endif
 #ifndef CONFIG_MEDIA_I2S_IN_WS_GPIO
-#define CONFIG_MEDIA_I2S_IN_WS_GPIO 49
+#define CONFIG_MEDIA_I2S_IN_WS_GPIO 50
 #endif
 #ifndef CONFIG_MEDIA_I2S_IN_DIN_GPIO
-#define CONFIG_MEDIA_I2S_IN_DIN_GPIO 50
+#define CONFIG_MEDIA_I2S_IN_DIN_GPIO 51
 #endif
 
 static i2s_chan_handle_t s_rx;
