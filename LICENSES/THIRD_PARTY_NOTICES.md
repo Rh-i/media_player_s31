@@ -30,3 +30,5 @@ product without:
 
 This notice is not legal advice; consult the respective licensors for a
 commercial release.
+
+- dr_libs (dr_flac, dr_mp3, dr_wav): Public Domain / MIT-0; see LICENSES/dr_libs.txt

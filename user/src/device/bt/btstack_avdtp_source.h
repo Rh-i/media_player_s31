@@ -143,8 +143,13 @@ void a2dp_source_get_afh_info(uint8_t map[10], uint8_t *cmd_status, bool *sent,
                               uint8_t remote_features[8], bool *remote_valid);
 /* 最近一次 USB PCM 距现在的毫秒数；无 PCM 时返回 UINT32_MAX。 */
 uint32_t a2dp_source_usb_pcm_idle_ms(void);
+/** 非 USB 源推送交错立体声 PCM（bits=16/24，24-bit 为 3 字节小端打包）。 */
+bool a2dp_source_push_pcm(const void *pcm, size_t frames, uint32_t sample_rate, uint8_t bits);
 /** SD/非 USB 源推送 16-bit 立体声 PCM（sample_rate 为源采样率），由路由层调用。 */
 void a2dp_source_push_pcm_s16(const int16_t *pcm, size_t frames, uint32_t sample_rate);
+bool a2dp_source_push_pcm_s24(const uint8_t *pcm, size_t frames, uint32_t sample_rate);
+void a2dp_source_push_pcm_reset(void);
+bool a2dp_source_get_pcm_format(uint32_t *rate_hz, uint8_t *bits);
 /** 由非 USB 音源触发的 A2DP stream 启动（BT 主线程或任意任务调用）。 */
 void usbpods_source_stream_start(void);
 uint32_t a2dp_source_send_failures(void);

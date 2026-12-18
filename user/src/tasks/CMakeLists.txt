@@ -2,6 +2,7 @@ idf_component_register(
     SRCS
         "btstack_task.cpp"
         "console_task.c"
+        "i2s_input_task.c"
         "media_task.c"
         "settings_task.c"
         "status_led_task.cpp"

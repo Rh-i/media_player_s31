@@ -5,8 +5,13 @@
 
 #include "device/uart/uart_ext.h"
 
+#include <stdio.h>
+#include <string.h>
+
 #include "driver/uart.h"
 #include "esp_log.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
 #include "sdkconfig.h"
 
 static const char *TAG = "uart_ext";
@@ -127,4 +132,98 @@ bool uart_ext_flush_input(void)
         return false;
     }
     return uart_flush_input(UART_NUM_1) == ESP_OK;
+}
+
+int uart_ext_write_line(const char *line)
+{
+    if (!s_ready || line == NULL) {
+        return -1;
+    }
+    const size_t len = strlen(line);
+    int n = uart_ext_write(line, len);
+    if (n < 0) {
+        return -1;
+    }
+    int m = uart_ext_write("\n", 1U);
+    if (m < 0) {
+        return -1;
+    }
+    return n + m;
+}
+
+int uart_ext_read_line(char *out, size_t out_len, uint32_t timeout_ms)
+{
+    if (!s_ready || out == NULL || out_len == 0U) {
+        return -1;
+    }
+    size_t pos = 0U;
+    const TickType_t start = xTaskGetTickCount();
+    const TickType_t timeout_ticks = pdMS_TO_TICKS(timeout_ms > 0U ? timeout_ms : 1U);
+    while (1) {
+        const TickType_t elapsed = xTaskGetTickCount() - start;
+        if (elapsed >= timeout_ticks) {
+            out[pos] = '\0';
+            return pos > 0U ? 1 : 0;
+        }
+        const uint32_t remain_ms = (uint32_t)((timeout_ticks - elapsed) * portTICK_PERIOD_MS);
+        uint8_t ch = 0U;
+        int n = uart_ext_read(&ch, 1U, remain_ms);
+        if (n <= 0) {
+            out[pos] = '\0';
+            return pos > 0U ? 1 : 0;
+        }
+        if (ch == '\r') {
+            continue;
+        }
+        if (ch == '\n') {
+            out[pos] = '\0';
+            return 1;
+        }
+        if (pos + 1U < out_len) {
+            out[pos++] = (char)ch;
+        }
+    }
+}
+
+bool uart_ext_request_i2s_format(uint32_t rate, uint8_t bits, const char *esp_role,
+                                 uint32_t timeout_ms, char *reply, size_t reply_len)
+{
+    if (!s_ready || rate == 0U || (bits != 16U && bits != 24U) ||
+        esp_role == NULL || (strcmp(esp_role, "master") != 0 && strcmp(esp_role, "slave") != 0)) {
+        return false;
+    }
+    if (timeout_ms == 0U) {
+        timeout_ms = 800U;
+    }
+    char cmd[80];
+    snprintf(cmd, sizeof(cmd), "SET I2S RATE %lu BITS %u ROLE %s",
+             (unsigned long)rate, (unsigned)bits, esp_role);
+    (void)uart_ext_flush_input();
+    if (uart_ext_write_line(cmd) < 0) {
+        return false;
+    }
+    const TickType_t start = xTaskGetTickCount();
+    const TickType_t timeout_ticks = pdMS_TO_TICKS(timeout_ms);
+    char line[96];
+    while ((xTaskGetTickCount() - start) < timeout_ticks) {
+        const TickType_t elapsed = xTaskGetTickCount() - start;
+        const uint32_t remain_ms = (uint32_t)((timeout_ticks - elapsed) * portTICK_PERIOD_MS);
+        int rc = uart_ext_read_line(line, sizeof(line), remain_ms);
+        if (rc <= 0) {
+            continue;
+        }
+        if (reply != NULL && reply_len > 0U) {
+            snprintf(reply, reply_len, "%s", line);
+        }
+        if (strncmp(line, "OK", 2) == 0 || strncmp(line, "+OK", 3) == 0) {
+            return true;
+        }
+        if (strncmp(line, "ERR", 3) == 0 || strncmp(line, "-ERR", 4) == 0) {
+            return false;
+        }
+    }
+    if (reply != NULL && reply_len > 0U) {
+        snprintf(reply, reply_len, "timeout");
+    }
+    return false;
 }

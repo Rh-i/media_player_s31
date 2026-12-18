@@ -749,32 +749,204 @@ void a2dp_source_queue_jitter(uint8_t ms)
     (void)ms;
 }
 
-void a2dp_source_push_pcm_s16(const int16_t *pcm, size_t frames, uint32_t sample_rate)
+/* 24-bit 源 -> 24-bit codec slot 的线性重采样（SD/外部 I2S 源使用，与 USB
+   ISR 路径的 s_rs24 状态分离）。降采样时按线性插值输出。 */
+static int32_t  s_s24_prev[2];
+static bool     s_s24_have_prev;
+static uint32_t s_s24_phase;
+static uint32_t s_s24_step;
+static uint32_t s_s24_in_rate;
+static uint32_t s_s24_out_rate;
+
+static void push_s24_reset(void)
+{
+    s_s24_prev[0] = 0;
+    s_s24_prev[1] = 0;
+    s_s24_have_prev = false;
+    s_s24_phase = 0U;
+    s_s24_in_rate = 0U;
+    s_s24_out_rate = 0U;
+}
+
+static int32_t s24_unpack(const uint8_t *p)
+{
+    int32_t v = (int32_t)((uint32_t)p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16));
+    if ((v & 0x800000) != 0)
+    {
+        v |= ~0xFFFFFF;
+    }
+    return v;
+}
+
+static void s24_pack(uint8_t *p, int32_t v)
+{
+    if (v > 8388607) v = 8388607;
+    if (v < -8388608) v = -8388608;
+    const uint32_t u = (uint32_t)v & 0xFFFFFFU;
+    p[0] = (uint8_t)(u & 0xFFU);
+    p[1] = (uint8_t)((u >> 8) & 0xFFU);
+    p[2] = (uint8_t)((u >> 16) & 0xFFU);
+}
+
+static void usb_push_s24_resampled(const uint8_t *pcm, size_t frames, uint32_t in_rate)
+{
+    const uint32_t out_rate = (uint32_t)s_current_sample_rate;
+    if (out_rate == 0U || in_rate == 0U || in_rate == out_rate)
+    {
+        size_t off = 0U;
+        while (off < frames)
+        {
+            size_t n = frames - off;
+            if (n > 65535U) n = 65535U;
+            audio_slot_push_samples_s24(pcm + off * 6U, (uint16_t)n);
+            off += n;
+        }
+        return;
+    }
+    if (s_s24_in_rate != in_rate || s_s24_out_rate != out_rate)
+    {
+        s_s24_prev[0] = 0;
+        s_s24_prev[1] = 0;
+        s_s24_have_prev = false;
+        s_s24_phase = 0U;
+        s_s24_in_rate = in_rate;
+        s_s24_out_rate = out_rate;
+        s_s24_step = (uint32_t)(((uint64_t)in_rate << 16) / out_rate);
+        if (s_s24_step == 0U)
+        {
+            s_s24_step = 0x10000U;
+        }
+    }
+    uint8_t out[128U * 6U];
+    size_t pos = 0U;
+    for (size_t i = 0U; i < frames; ++i)
+    {
+        const int32_t cur_l = s24_unpack(&pcm[i * 6U]);
+        const int32_t cur_r = s24_unpack(&pcm[i * 6U + 3U]);
+        if (!s_s24_have_prev)
+        {
+            s_s24_prev[0] = cur_l;
+            s_s24_prev[1] = cur_r;
+            s_s24_have_prev = true;
+            continue;
+        }
+        while (s_s24_phase < 0x10000U)
+        {
+            const int64_t dl = (int64_t)cur_l - (int64_t)s_s24_prev[0];
+            const int64_t dr = (int64_t)cur_r - (int64_t)s_s24_prev[1];
+            const int64_t l = (int64_t)s_s24_prev[0] + ((dl * (int64_t)s_s24_phase) >> 16);
+            const int64_t r = (int64_t)s_s24_prev[1] + ((dr * (int64_t)s_s24_phase) >> 16);
+            s24_pack(&out[pos * 6U], (int32_t)l);
+            s24_pack(&out[pos * 6U + 3U], (int32_t)r);
+            ++pos;
+            s_s24_phase += s_s24_step;
+            if (pos >= 128U)
+            {
+                audio_slot_push_samples_s24(out, (uint16_t)pos);
+                pos = 0U;
+            }
+        }
+        s_s24_phase -= 0x10000U;
+        s_s24_prev[0] = cur_l;
+        s_s24_prev[1] = cur_r;
+    }
+    if (pos > 0U)
+    {
+        audio_slot_push_samples_s24(out, (uint16_t)pos);
+    }
+}
+
+static void usb_push_s24_to_s16_resampled(const uint8_t *pcm, size_t frames, uint32_t in_rate)
+{
+    int16_t conv[128U * 2U];
+    size_t i = 0U;
+    while (i < frames)
+    {
+        size_t n = frames - i;
+        if (n > 128U) n = 128U;
+        for (size_t k = 0U; k < n * 2U; ++k)
+        {
+            const int32_t v = s24_unpack(&pcm[(i * 2U + k) * 3U]) >> 8;
+            int16_t s = (int16_t)v;
+            if (v > 32767) s = 32767;
+            if (v < -32768) s = -32768;
+            conv[k] = s;
+        }
+        usb_push_s16_resampled(conv, n, in_rate);
+        i += n;
+    }
+}
+
+bool a2dp_source_push_pcm(const void *pcm, size_t frames, uint32_t sample_rate, uint8_t bits)
 {
     if (pcm == NULL || frames == 0U || sample_rate == 0U ||
-        cur_codec == CODEC_ID_NONE)
+        (bits != 16U && bits != 24U) || cur_codec == CODEC_ID_NONE)
     {
-        return;
+        return false;
     }
     const uint32_t now_ms = btstack_run_loop_get_time_ms();
     s_last_usb_pcm_ms = now_ms;
     if (!atomic_load(&s_streaming))
     {
-        return;
+        return false;
     }
-    if (audio_slot_is_24bit())
+    if (bits == 24U)
+    {
+        if (audio_slot_is_24bit())
+        {
+            if (s_hw_asrc_active)
+            {
+                usbpods_asrc_flush();
+                s_hw_asrc_active = false;
+            }
+            usb_push_s24_resampled((const uint8_t *)pcm, frames, sample_rate);
+        }
+        else
+        {
+            usb_push_s24_to_s16_resampled((const uint8_t *)pcm, frames, sample_rate);
+        }
+    }
+    else if (audio_slot_is_24bit())
     {
         if (s_hw_asrc_active)
         {
             usbpods_asrc_flush();
             s_hw_asrc_active = false;
         }
-        usb_push_s16_resampled_to_s24(pcm, frames, sample_rate);
-        s_last_usb_pcm_ok_ms = now_ms;
-        return;
+        usb_push_s16_resampled_to_s24((const int16_t *)pcm, frames, sample_rate);
     }
-    usb_push_s16_resampled(pcm, frames, sample_rate);
+    else
+    {
+        usb_push_s16_resampled((const int16_t *)pcm, frames, sample_rate);
+    }
     s_last_usb_pcm_ok_ms = now_ms;
+    return true;
+}
+
+void a2dp_source_push_pcm_s16(const int16_t *pcm, size_t frames, uint32_t sample_rate)
+{
+    (void)a2dp_source_push_pcm(pcm, frames, sample_rate, 16U);
+}
+
+bool a2dp_source_push_pcm_s24(const uint8_t *pcm, size_t frames, uint32_t sample_rate)
+{
+    return a2dp_source_push_pcm(pcm, frames, sample_rate, 24U);
+}
+
+void a2dp_source_push_pcm_reset(void)
+{
+    push_s24_reset();
+}
+
+bool a2dp_source_get_pcm_format(uint32_t *rate_hz, uint8_t *bits)
+{
+    if (cur_codec == CODEC_ID_NONE)
+    {
+        return false;
+    }
+    if (rate_hz != NULL) *rate_hz = (uint32_t)s_current_sample_rate;
+    if (bits != NULL) *bits = audio_slot_is_24bit() ? 24U : 16U;
+    return true;
 }
 
 /* ==================== FDK-AAC 编码（AAC-LC） ==================== */

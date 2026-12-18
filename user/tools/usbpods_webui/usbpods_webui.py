@@ -174,7 +174,8 @@ class App:
         self.media = {
             "sd": {"mounted": False, "mount": "/sdcard", "err": "none"},
             "i2s_in": {"running": False, "rate": 0, "bits": 0, "role": "slave",
-                       "bytes": 0, "frames": 0, "last": None},
+                       "bytes": 0, "frames": 0, "routed": 0, "route_err": 0,
+                       "last": None, "sync": None},
             "i2s_out": {"running": False, "rate": 0, "bits": 16, "vol": 100,
                         "bytes": 0},
             "uart1": {"ready": False, "baud": 0, "tx_bytes": 0, "rx_bytes": 0,
@@ -182,6 +183,11 @@ class App:
             "aac": {"active": False, "playing": False, "i2s": False,
                     "bytes": 0, "frames": 0, "rate": 0, "frame": 0,
                     "errors": 0, "resync": 0, "i2s_err": 0},
+            "player": {"active": False, "playing": False, "format": "none",
+                       "i2s": False, "i2s_rate": 0, "i2s_bits": 0,
+                       "src_rate": 0, "src_bits": 0, "bytes": 0, "frames": 0,
+                       "frame": 0, "errors": 0, "resync": 0, "i2s_err": 0,
+                       "bt_frames": 0},
             "enc": {"ready": False, "delta": 0, "pressed": False},
             "line": {},
         }
@@ -286,7 +292,7 @@ class App:
             self.log(f"串口 {self.port} 已连接（{backend_name()}）")
             for cmd in ("slots", "status", "metrics", "store", "txpower",
                         "btmode", "codec", "media", "sd", "i2s in stat",
-                        "i2s out stat", "uart1 stat", "aac stat", "enc"):
+                        "i2s out stat", "uart1 stat", "player", "enc"):
                 self._send(cmd)
             self._send(f"slotcfg {self.selected_slot or 1}")
             # A failed initial write disconnects the port synchronously.
@@ -395,7 +401,7 @@ class App:
             return
         def _run() -> None:
             for cmd in ("media", "sd", "i2s in stat", "i2s out stat",
-                        "uart1 stat", "aac stat", "enc"):
+                        "uart1 stat", "player", "enc"):
                 self._send(cmd)
         timer = threading.Timer(delay, _run)
         timer.daemon = True
@@ -509,6 +515,8 @@ class App:
             self._parse_sd_hex(line[7:])
         elif line.startswith("I2S_IN_READ "):
             self._parse_i2s_in_read(line[12:])
+        elif line.startswith("I2S_SYNC "):
+            self._parse_i2s_sync(line[9:])
         elif line.startswith("I2S_IN "):
             self._parse_i2s_in(line[7:])
         elif line.startswith("I2S_OUT "):
@@ -517,6 +525,8 @@ class App:
             self._parse_uart_read(line[11:])
         elif line.startswith("UART1 "):
             self._parse_uart(line[6:])
+        elif line.startswith("PLAYER "):
+            self._parse_player(line[7:])
         elif line.startswith("AAC "):
             self._parse_aac(line[4:])
         elif line.startswith("ENC "):
@@ -626,6 +636,8 @@ class App:
                 "role": kv.get("role", "slave"),
                 "bytes": _as_int(kv.get("bytes"), 0),
                 "frames": _as_int(kv.get("frames"), 0),
+                "routed": _as_int(kv.get("routed"), 0),
+                "route_err": _as_int(kv.get("route_err"), 0),
             })
 
     def _parse_i2s_in_read(self, text: str) -> None:
@@ -706,6 +718,41 @@ class App:
                 "ready": kv.get("ready", "0") == "1",
                 "delta": _as_int(kv.get("delta"), 0),
                 "pressed": kv.get("pressed", "0") == "1",
+            }
+
+    def _parse_i2s_sync(self, text: str) -> None:
+        kv = _kv(text)
+        reply_m = re.search(r"\breply=(.*)$", text)
+        reply = reply_m.group(1).strip() if reply_m else ""
+        with self.lock:
+            self.media["i2s_in"]["sync"] = {
+                "ok": kv.get("ok", "0") == "1",
+                "rate": _as_int(kv.get("rate"), 0),
+                "bits": _as_int(kv.get("bits"), 0),
+                "role": kv.get("role", ""),
+                "reply": reply,
+                "at": time.time(),
+            }
+
+    def _parse_player(self, text: str) -> None:
+        kv = _kv(text)
+        with self.lock:
+            self.media["player"] = {
+                "active": kv.get("active", "0") == "1",
+                "playing": kv.get("playing", "0") == "1",
+                "format": kv.get("format", "none"),
+                "i2s": kv.get("i2s", "0") == "1",
+                "i2s_rate": _as_int(kv.get("i2s_rate"), 0),
+                "i2s_bits": _as_int(kv.get("i2s_bits"), 0),
+                "src_rate": _as_int(kv.get("src_rate"), 0),
+                "src_bits": _as_int(kv.get("src_bits"), 0),
+                "bytes": _as_int(kv.get("bytes"), 0),
+                "frames": _as_int(kv.get("frames"), 0),
+                "frame": _as_int(kv.get("frame"), 0),
+                "errors": _as_int(kv.get("errors"), 0),
+                "resync": _as_int(kv.get("resync"), 0),
+                "i2s_err": _as_int(kv.get("i2s_err"), 0),
+                "bt_frames": _as_int(kv.get("bt_frames"), 0),
             }
 
     def _parse_scan(self, text: str) -> None:
@@ -1234,7 +1281,7 @@ class App:
                     last_slots = now
                 if now - last_media > 2.0:
                     for cmd in ("media", "sd", "i2s in stat", "i2s out stat",
-                                "uart1 stat", "aac stat", "enc"):
+                                "uart1 stat", "player", "enc"):
                         self._send(cmd)
                     last_media = now
 
@@ -1353,7 +1400,7 @@ class App:
                 for cmd in ("slots", "status", "metrics", "store", "stats",
                             "txpower", "btmode", "codec", "rates", "trace 64",
                             "media", "sd", "i2s in stat", "i2s out stat",
-                            "uart1 stat", "aac stat", "enc"):
+                            "uart1 stat", "player", "enc"):
                     self._send(cmd)
                 return True, "已刷新 / Refreshed"
             if act == "select_slot":
@@ -1468,7 +1515,7 @@ class App:
                 return True, f"已请求 {kind}"
             if act == "media_refresh":
                 for cmd in ("media", "sd", "i2s in stat", "i2s out stat",
-                            "uart1 stat", "aac stat", "enc"):
+                            "uart1 stat", "player", "enc"):
                     self._send(cmd)
                 return True, "已刷新媒体状态 / Media refreshed"
             if act == "sd_mount":
@@ -1507,18 +1554,18 @@ class App:
                     self.sd["read_until"] = time.time() + 3.0
                 self._send(f'sd cat "{path}" {offset} {length}')
                 return True, f"读取 {path} @ {offset} ({length} B)"
-            if act == "aac_play":
+            if act in ("aac_play", "media_play", "play"):
                 raw_path = self._clean_path(body.get("path", ""))
                 if not raw_path:
-                    return False, "请先选择或输入 AAC 文件路径"
+                    return False, "请先选择或输入音频文件路径"
                 path = self._normalize_sd_path(raw_path)
-                self._send(f"aac play {path}")
+                self._send(f"play {path}")
                 self._refresh_media_later(0.6)
                 return True, f"播放 {path}"
-            if act == "aac_stop":
-                self._send("aac stop")
+            if act in ("aac_stop", "media_stop", "stop"):
+                self._send("stop")
                 self._refresh_media_later(0.3)
-                return True, "停止 AAC 播放 / Stop AAC"
+                return True, "停止播放 / Stop"
             if act == "i2s_in_start":
                 rate = _as_int(body.get("rate"), 48000)
                 bits = _as_int(body.get("bits"), 16)
@@ -1532,6 +1579,19 @@ class App:
                 self._send(f"i2s in start {rate} {bits} {role}")
                 self._refresh_media_later(0.2)
                 return True, f"I2S0 输入 {rate} Hz / {bits}-bit / {role}"
+            if act == "i2s_in_sync":
+                rate = _as_int(body.get("rate"), 48000)
+                bits = _as_int(body.get("bits"), 16)
+                role = str(body.get("role", "slave")).lower()
+                if rate not in (8000, 16000, 32000, 44100, 48000, 88200, 96000, 176400, 192000):
+                    return False, "I2S 输入采样率无效"
+                if bits not in (16, 24):
+                    return False, "I2S 输入位深必须是 16 或 24"
+                if role not in ("master", "slave"):
+                    return False, "I2S 输入角色必须是 master/slave"
+                self._send(f"i2s in sync {rate} {bits} {role} 800")
+                self._refresh_media_later(1.1)
+                return True, f"UART 协商 {rate} Hz/{bits}-bit/{role} 并启动 I2S0 输入"
             if act == "i2s_in_stop":
                 self._send("i2s in stop")
                 self._refresh_media_later(0.2)
@@ -1836,7 +1896,8 @@ class App:
                 "sd": {"mounted": True, "mount": "/sdcard", "err": "ok"},
                 "i2s_in": {"running": False, "rate": 48000, "bits": 16,
                            "role": "slave", "bytes": 0, "frames": 0,
-                           "last": None},
+                           "routed": 0, "route_err": 0, "last": None,
+                           "sync": None},
                 "i2s_out": {"running": False, "rate": 48000, "bits": 16,
                             "vol": 100, "bytes": 0},
                 "uart1": {"ready": True, "baud": 115200, "tx_bytes": 0,
@@ -1844,6 +1905,11 @@ class App:
                 "aac": {"active": False, "playing": False, "i2s": False,
                         "bytes": 0, "frames": 0, "rate": 0, "frame": 0,
                         "errors": 0, "resync": 0, "i2s_err": 0},
+                "player": {"active": False, "playing": False, "format": "none",
+                           "i2s": False, "i2s_rate": 0, "i2s_bits": 0,
+                           "src_rate": 0, "src_bits": 0, "bytes": 0, "frames": 0,
+                           "frame": 0, "errors": 0, "resync": 0, "i2s_err": 0,
+                           "bt_frames": 0},
                 "enc": {"ready": True, "delta": 0, "pressed": False},
                 "line": {"sd": 1, "i2s_in": 0, "i2s_out": 0, "uart1": 1,
                          "enc": 1},
@@ -2031,7 +2097,20 @@ class App:
                 sub = parts[2] if len(parts) > 2 else "stat"
                 if direction == "in":
                     info = self.media["i2s_in"]
-                    if sub == "start" and len(parts) > 5:
+                    if sub == "sync" and len(parts) > 5:
+                        rate = _as_int(parts[3], 48000)
+                        bits = _as_int(parts[4], 16)
+                        role = parts[5]
+                        info["sync"] = {
+                            "ok": True, "rate": rate, "bits": bits,
+                            "role": role, "reply": "OK",
+                            "at": time.time(),
+                        }
+                        info["rate"] = rate
+                        info["bits"] = bits
+                        info["role"] = role
+                        info["running"] = True
+                    elif sub == "start" and len(parts) > 5:
                         info["rate"] = _as_int(parts[3], 48000)
                         info["bits"] = _as_int(parts[4], 16)
                         info["role"] = parts[5]
@@ -2080,6 +2159,20 @@ class App:
                         "rate": 48000, "frame": 1024})
                 elif sub == "stop":
                     self.media["aac"].update({"active": False, "playing": False})
+            elif head == "play":
+                path = cmd.split(" ", 1)[1] if len(parts) > 1 else ""
+                ext = path.rsplit(".", 1)[-1].lower() if "." in path else "aac"
+                self.media["player"] = {
+                    "active": True, "playing": True, "format": ext,
+                    "i2s": True, "i2s_rate": 48000, "i2s_bits": 16,
+                    "src_rate": 48000, "src_bits": 16, "bytes": 0,
+                    "frames": 1024, "frame": 1024, "errors": 0,
+                    "resync": 0, "i2s_err": 0, "bt_frames": 1024,
+                }
+            elif head == "stop":
+                self.media["player"].update({"active": False, "playing": False})
+            elif head == "player":
+                pass
             elif head == "enc":
                 self.media["enc"]["delta"] = 0
                 self.media["enc"]["pressed"] = False

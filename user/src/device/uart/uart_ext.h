@@ -22,6 +22,11 @@ uint32_t uart_ext_rx_bytes(void);
 int uart_ext_write(const void *data, size_t len);
 int uart_ext_read(uint8_t *buf, size_t len, uint32_t timeout_ms);
 bool uart_ext_flush_input(void);
+int uart_ext_write_line(const char *line);
+int uart_ext_read_line(char *out, size_t out_len, uint32_t timeout_ms);
+/** 向外部 I2S 源发送 `SET I2S RATE <rate> BITS <bits> ROLE <esp_role>` 并等待 OK/ERR 行。 */
+bool uart_ext_request_i2s_format(uint32_t rate, uint8_t bits, const char *esp_role,
+                                 uint32_t timeout_ms, char *reply, size_t reply_len);
 
 #ifdef __cplusplus
 }

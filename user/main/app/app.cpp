@@ -10,7 +10,7 @@
 #include "freertos/task.h"
 
 #include "board/board_cfg.hpp"
-#include "device/audio/aac_player.h"
+#include "device/audio/media_player.h"
 #include "device/audio/audio_route.h"
 #include "device/bt/usbpods_asrc.h"
 #include "device/usb/usb_serial.h"
@@ -36,7 +36,7 @@ Status app_init(void)
      task can write console output. */
   usb_serial_init();
   audio_route_init();
-  aac_player_init();
+  media_player_init();
   codec_fdk_lock_init();
   bt_volume_init();
   codec_lhdc_lock_init();
@@ -108,10 +108,17 @@ Status app_init(void)
   }
 
   const BaseType_t media_created = xTaskCreatePinnedToCore(
-      media_task, "media", 16384, nullptr, 3, nullptr, 0);
+      media_task, "media", 24576, nullptr, 3, nullptr, 0);
   if (media_created != pdPASS)
   {
     ESP_LOGE(TAG, "create media task failed");
+    return Status::IO_ERROR;
+  }
+  const BaseType_t i2s_in_created = xTaskCreatePinnedToCore(
+      i2s_input_task, "i2s_in", 8192, nullptr, 3, nullptr, 0);
+  if (i2s_in_created != pdPASS)
+  {
+    ESP_LOGE(TAG, "create i2s input task failed");
     return Status::IO_ERROR;
   }
 

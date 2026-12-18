@@ -17,9 +17,13 @@
 #include <string.h>
 #include <sys/stat.h>
 
-#include "device/audio/aac_player.h"
+#include "device/audio/audio_route.h"
 #include "device/audio/i2s_in.h"
+#include "device/audio/i2s_input_route.h"
 #include "device/audio/i2s_out.h"
+#include "device/audio/media_decoder.h"
+#include "device/audio/media_player.h"
+#include "device/bt/btstack_avdtp_source.h"
 #include "device/input/rotary_encoder.h"
 #include "device/storage/sd_card.h"
 #include "device/uart/uart_ext.h"
@@ -283,15 +287,49 @@ static void media_sd_cmd(const char *line)
     console_out("ERR sd [mount|umount|ls|cat|write]\r\n");
 }
 
+static void media_player_stop_wait(void)
+{
+    media_player_stats_t st;
+    media_player_get_stats(&st);
+    if (!st.active) {
+        return;
+    }
+    (void)media_player_request_stop();
+    for (int i = 0; i < 50; ++i) {
+        vTaskDelay(pdMS_TO_TICKS(10));
+        media_player_get_stats(&st);
+        if (!st.active) {
+            break;
+        }
+    }
+}
+
+static void i2s_route_activate(void)
+{
+    media_player_stop_wait();
+    audio_route_source_select(AUDIO_ROUTE_SOURCE_I2S);
+    audio_route_i2s_set_playing(true);
+    usbpods_source_stream_start();
+}
+
+static void i2s_route_deactivate(void)
+{
+    audio_route_i2s_set_playing(false);
+    i2s_input_route_release();
+}
+
 static void media_i2s_cmd(const char *line)
 {
     if (strcmp(line, "i2s in stat") == 0 || strcmp(line, "i2s in") == 0) {
-        console_printf("I2S_IN running=%u rate=%lu bits=%u role=%s bytes=%lu frames=%lu\r\n",
+        uint32_t routed = 0U, route_err = 0U;
+        i2s_input_route_get_stats(&routed, &route_err);
+        console_printf("I2S_IN running=%u rate=%lu bits=%u role=%s bytes=%lu frames=%lu routed=%lu route_err=%lu\r\n",
                        i2s_in_is_running() ? 1U : 0U,
                        (unsigned long)i2s_in_rate(), (unsigned)i2s_in_bits(),
                        (i2s_in_role() == I2S_IN_ROLE_SLAVE) ? "slave" : "master",
                        (unsigned long)i2s_in_bytes_read(),
-                       (unsigned long)i2s_in_frames_read());
+                       (unsigned long)i2s_in_frames_read(),
+                       (unsigned long)routed, (unsigned long)route_err);
         return;
     }
     if (strncmp(line, "i2s in role ", 12) == 0) {
@@ -308,6 +346,7 @@ static void media_i2s_cmd(const char *line)
         uint32_t rate = i2s_in_is_running() ? i2s_in_rate() : 48000U;
         uint8_t bits = i2s_in_is_running() ? i2s_in_bits() : 16U;
         if (i2s_in_start(rate, bits, role)) {
+            i2s_route_activate();
             console_printf("OK i2s in role %s\r\n", arg);
         } else {
             console_out("ERR i2s in role\r\n");
@@ -327,6 +366,7 @@ static void media_i2s_cmd(const char *line)
             return;
         }
         if (i2s_in_start(rate, bits, i2s_in_role())) {
+            i2s_route_activate();
             console_printf("OK i2s in fmt %lu %u\r\n",
                            (unsigned long)rate, (unsigned)bits);
         } else {
@@ -356,6 +396,7 @@ static void media_i2s_cmd(const char *line)
             return;
         }
         if (i2s_in_start(rate, bits, role)) {
+            i2s_route_activate();
             console_printf("OK i2s in start %lu %u %s\r\n",
                            (unsigned long)rate, (unsigned)bits, role_s);
         } else {
@@ -363,7 +404,55 @@ static void media_i2s_cmd(const char *line)
         }
         return;
     }
+    if (strncmp(line, "i2s in sync ", 12) == 0) {
+        char rate_s[24], bits_s[24], role_s[16], timeout_s[16] = {0};
+        if (sscanf(line + 12, "%23s %23s %15s %15s", rate_s, bits_s, role_s, timeout_s) < 3) {
+            console_out("ERR i2s in sync <rate> <16|24> <master|slave> [timeout_ms]\r\n");
+            return;
+        }
+        uint32_t rate = 0U;
+        uint8_t bits = 0U;
+        if (!parse_u32_arg(rate_s, &rate) || !parse_bits_arg(bits_s, &bits)) {
+            console_out("ERR i2s in sync args\r\n");
+            return;
+        }
+        if (strcmp(role_s, "master") != 0 && strcmp(role_s, "slave") != 0) {
+            console_out("ERR i2s in sync role\r\n");
+            return;
+        }
+        long timeout = 800L;
+        if (timeout_s[0] != '\0' && !console_parse_int(timeout_s, 50L, 5000L, &timeout)) {
+            console_out("ERR i2s in sync timeout\r\n");
+            return;
+        }
+        if (!uart_ext_is_ready()) {
+            console_out("ERR uart1 not ready\r\n");
+            return;
+        }
+        char reply[96] = {0};
+        const bool ok = uart_ext_request_i2s_format(rate, bits, role_s,
+                                                    (uint32_t)timeout, reply, sizeof(reply));
+        console_printf("I2S_SYNC ok=%u rate=%lu bits=%u role=%s reply=%s\r\n",
+                       ok ? 1U : 0U, (unsigned long)rate, (unsigned)bits, role_s, reply);
+        if (!ok) {
+            console_printf("ERR i2s in sync reply=%s\r\n", reply);
+            return;
+        }
+        media_player_stop_wait();
+        i2s_in_stop();
+        i2s_route_deactivate();
+        i2s_in_role_t role = (strcmp(role_s, "master") == 0) ? I2S_IN_ROLE_MASTER : I2S_IN_ROLE_SLAVE;
+        if (i2s_in_start(rate, bits, role)) {
+            i2s_route_activate();
+            console_printf("OK i2s in sync %lu %u %s\r\n",
+                           (unsigned long)rate, (unsigned)bits, role_s);
+        } else {
+            console_out("ERR i2s in start after sync\r\n");
+        }
+        return;
+    }
     if (strcmp(line, "i2s in stop") == 0) {
+        i2s_route_deactivate();
         i2s_in_stop();
         console_out("OK i2s in stop\r\n");
         return;
@@ -673,38 +762,44 @@ static void media_enc_cmd(const char *line)
     console_out("ERR enc [reset]\r\n");
 }
 
-static void media_aac_cmd(const char *line)
+static void media_player_cmd(const char *line)
 {
-    if (strcmp(line, "aac") == 0 || strcmp(line, "aac stat") == 0) {
-        aac_player_stats_t st;
-        aac_player_get_stats(&st);
-        console_printf("AAC active=%u playing=%u i2s=%u bytes=%lu frames=%lu rate=%lu frame=%lu errors=%lu resync=%lu i2s_err=%lu\r\n",
+    if (strcmp(line, "player") == 0 || strcmp(line, "player stat") == 0 ||
+        strcmp(line, "aac") == 0 || strcmp(line, "aac stat") == 0) {
+        media_player_stats_t st;
+        media_player_get_stats(&st);
+        console_printf("PLAYER active=%u playing=%u format=%s i2s=%u i2s_rate=%lu i2s_bits=%lu src_rate=%lu src_bits=%lu bytes=%lu frames=%lu frame=%lu errors=%lu resync=%lu i2s_err=%lu bt_frames=%lu\r\n",
                        st.active ? 1U : 0U, st.playing ? 1U : 0U,
+                       media_format_name((media_fmt_t)st.format),
                        st.i2s_running ? 1U : 0U,
+                       (unsigned long)st.i2s_rate,
+                       (unsigned long)st.i2s_bits,
+                       (unsigned long)st.sample_rate,
+                       (unsigned long)st.source_bits,
                        (unsigned long)st.file_bytes,
                        (unsigned long)st.decoded_frames,
-                       (unsigned long)st.sample_rate,
                        (unsigned long)st.frame_samples,
                        (unsigned long)st.errors,
                        (unsigned long)st.resyncs,
-                       (unsigned long)st.i2s_write_fails);
+                       (unsigned long)st.i2s_write_fails,
+                       (unsigned long)st.bt_frames);
         return;
     }
-    if (strcmp(line, "aac stop") == 0) {
-        if (aac_player_request_stop()) {
-            console_out("OK aac stop\r\n");
+    if (strcmp(line, "stop") == 0 || strcmp(line, "aac stop") == 0) {
+        if (media_player_request_stop()) {
+            console_out("OK player stop\r\n");
         } else {
-            console_out("OK aac idle\r\n");
+            console_out("OK player idle\r\n");
         }
         return;
     }
-    if (strncmp(line, "aac play ", 9) == 0) {
-        const char *arg = line + 9;
+    if (strncmp(line, "play ", 5) == 0 || strncmp(line, "aac play ", 9) == 0) {
+        const char *arg = (line[0] == 'p') ? (line + 5) : (line + 9);
         while (*arg == ' ') {
             ++arg;
         }
         if (arg[0] == '\0') {
-            console_out("ERR aac play <file>\r\n");
+            console_out("ERR play <file>\r\n");
             return;
         }
         if (arg[0] != '/' && !sd_card_is_mounted()) {
@@ -713,14 +808,14 @@ static void media_aac_cmd(const char *line)
         }
         char path[MEDIA_PATH_MAX];
         make_sd_path(arg, path, sizeof(path));
-        if (aac_player_request_play(path)) {
-            console_printf("OK aac play %s\r\n", path);
+        if (media_player_request_play(path)) {
+            console_printf("OK play %s\r\n", path);
         } else {
-            console_out("ERR aac busy or invalid path\r\n");
+            console_out("ERR player busy or invalid path\r\n");
         }
         return;
     }
-    console_out("ERR aac [play <file>|stop|stat]\r\n");
+    console_out("ERR player [stat] | play <file> | stop\r\n");
 }
 
 bool console_cmd_media(const char *line)
@@ -734,8 +829,11 @@ bool console_cmd_media(const char *line)
                        rotary_encoder_is_ready() ? 1U : 0U);
         return true;
     }
-    if (strcmp(line, "aac") == 0 || strncmp(line, "aac ", 4) == 0) {
-        media_aac_cmd(line);
+    if (strcmp(line, "player") == 0 || strncmp(line, "player ", 7) == 0 ||
+        strcmp(line, "play") == 0 || strncmp(line, "play ", 5) == 0 ||
+        strcmp(line, "stop") == 0 ||
+        strcmp(line, "aac") == 0 || strncmp(line, "aac ", 4) == 0) {
+        media_player_cmd(line);
         return true;
     }
     if (strcmp(line, "sd") == 0 || strncmp(line, "sd ", 3) == 0) {

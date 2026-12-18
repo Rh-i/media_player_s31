@@ -253,3 +253,13 @@ idf.py -p /dev/serial/by-id/usb-Espressif_USB_JTAG_serial_debug_unit_*-if00 flas
 - 外部 I2S0 输入：通过 UART1 与外部设备通信协调采样率/格式，最高 192k/24-bit
 - SD 卡本地播放：源文件采样率不可改，只能向下重采样适配输出上限，不做向上采样
 - 本地格式计划：AAC（ADTS `.aac` 已实现；`.m4a` 后续）、WAV、MP3、FLAC（24/192 FLAC 仅走有线输出）
+
+
+## 12. SD 全格式播放、24-bit 蓝牙推送与外部 I2S 路由（2026-12-18）
+
+- **解码器**：引入 dr_libs（dr_wav/dr_flac/dr_mp3，Public Domain/MIT-0，见 `LICENSES/dr_libs.txt`），新增 `media_decoder.[ch]`；AAC 仍用 FDK ADTS；统一输出左对齐 S32 PCM，再按目标输出 S16/打包 S24。支持 WAV/FLAC/MP3/AAC(ADTS)；`.m4a` 未支持。
+- **媒体播放器**：`aac_player.[ch]` 替换为 `media_player.[ch]`；有线 I2S1 按源采样率/位深输出（16/24-bit，最高 192k；FLAC/WAV 24/192 直通），蓝牙通过 `a2dp_source_push_pcm()` 按当前 codec 目标重采样/降位深（最高 96k/24；新增 `a2dp_source_push_pcm_s24()` 与 24-bit 重采样路径）。源采样率 >192k 时拒绝播放。
+- **外部 I2S0 输入路由**：新增 `i2s_input_route.[ch]` 与 CPU0 `i2s_input_task`；I2S0 RX 同时送 I2S1 有线输出和蓝牙 A2DP；新增 `audio_route_bt_push_pcm()`/`audio_route_i2s_*()` 状态门控，避免与 SD 播放抢音源。
+- **UART1 协调协议**：`SET I2S RATE <hz> BITS <16|24> ROLE <master|slave>\n`，外部设备回 `OK` 或 `ERR ...\n`；控制台 `i2s in sync <rate> <16|24> <master|slave> [timeout_ms]`，WebUI 增加“UART 协商并启动”按钮并显示 `I2S_SYNC` 结果；无外部设备时返回 `timeout`。
+- **WebUI**：媒体页支持 `.aac/.wav/.flac/.mp3` 播放、播放器状态（格式、源/输出采样率与位深、帧数、错误、BT 帧数），I2S 输入显示实时路由帧数/错误及 UART 协商结果。
+- **构建/验证**：`idf.py build` 通过；镜像约 2.13 MiB；主机 15 项单测通过；WEBUI JS `node --check` 通过；主机侧用 ffmpeg 生成的 48k/16 WAV、96k/24 FLAC、192k/24 FLAC、44.1k MP3 验证 `media_decoder` 解码帧数/采样率/峰值正确（24-bit FLAC 正确识别为 24-bit）；上板验证：串口连接、`player`/播放缺失文件错误路径、`i2s in sync` 无设备超时路径、192k/24 输出测试音正常（实卡文件播放待插卡）。

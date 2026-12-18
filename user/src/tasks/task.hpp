@@ -29,8 +29,11 @@ void console_task(void *arg);
 /** @brief 设置防抖提交任务 */
 void settings_task(void *arg);
 
-/** @brief 媒体播放任务：SD/AAC 文件解码与有线/蓝牙输出 */
+/** @brief 媒体播放任务：SD 本地文件解码与有线/蓝牙输出 */
 void media_task(void *arg);
+
+/** @brief 外部 I2S0 输入路由任务：I2S0 RX -> 有线 I2S1 / 蓝牙 */
+void i2s_input_task(void *arg);
 
 #ifdef __cplusplus
 }

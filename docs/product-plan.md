@@ -20,6 +20,7 @@ ESP32-S31 多功能音频播放/路由设备：支持本地 SD 卡、外部 I2S 
 - 外部 I2S 输入（I2S0 RX）：通过 UART1 与外部源设备通信协调采样率/格式，最高 192k/24-bit
 - SD 卡本地文件：源采样率不可改，只能向下采样（downsample）以适配输出/编码上限；不向上采样
 - 本地格式支持范围：AAC（先 ADTS `.aac`，`.m4a` 后续）、WAV、MP3（最高 48k）、FLAC（可到 24-bit/192k，192k 仅走有线输出）
+- 当前固件已实现：`media_decoder`（dr_libs WAV/FLAC/MP3 + FDK-AAC ADTS）与 `media_player`；SD 源按当前 codec/有线目标向下重采样，蓝牙输出上限 96k/24；外部 I2S0 输入通过 UART1 协议 `SET I2S RATE <hz> BITS <16|24> ROLE <master|slave>` 协商格式后同时路由到有线 I2S1 与蓝牙
 
 ## 硬件规划参考
 

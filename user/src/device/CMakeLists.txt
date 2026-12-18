@@ -19,6 +19,7 @@ idf_component_register(
         btstack_config
         bt
         fdk-aac
+        dr_libs
         ldac
         lhdc
         espressif__tinyusb

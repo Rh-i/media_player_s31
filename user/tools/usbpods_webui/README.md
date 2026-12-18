@@ -61,7 +61,7 @@ py user\tools\usbpods_webui\usbpods_webui.py --port COM5
   连接与设备信息；顶部和连接操作行都有断开/一键重连。
 - **详细参数**：
   - **概览**：信号链、CPU、编码耗时/超时、丢样、PCM 槽位、传输速率。
-  - **媒体与外设**：SD 卡挂载/目录浏览/文件分段读取（文本+十六进制）/AAC 播放；I2S0 输入状态与 slave/master、采样率/位深、读取；I2S1 输出状态、音量、测试音；UART1 状态、波特率、发送/读取。动作：`sd_mount`、`sd_umount`、`sd_ls`、`sd_read`、`aac_play`、`aac_stop`、`i2s_in_start`、`i2s_in_stop`、`i2s_in_read`、`i2s_out_start`、`i2s_out_stop`、`i2s_out_vol`、`i2s_out_tone`、`uart1_init`、`uart1_send`、`uart1_read`、`media_refresh`。
+  - **媒体与外设**：SD 卡挂载/面包屑目录浏览/文件分段读取（文本+十六进制）/WAV、FLAC、MP3、AAC(ADTS) 播放；I2S0 输入状态与 slave/master、采样率/位深、读取及 **UART1 格式协商**（`SET I2S RATE <hz> BITS <16|24> ROLE <master|slave>` -> `OK`/`ERR`）；I2S1 输出状态、音量、测试音（最高 192k/24）；UART1 状态、波特率、发送/读取。动作：`sd_mount`、`sd_umount`、`sd_ls`、`sd_read`、`media_play`、`media_stop`、`i2s_in_start`、`i2s_in_sync`、`i2s_in_stop`、`i2s_in_read`、`i2s_out_start`、`i2s_out_stop`、`i2s_out_vol`、`i2s_out_tone`、`uart1_init`、`uart1_send`、`uart1_read`、`media_refresh`。
   - **诊断**：SRAM/IRAM/PSRAM/NVS（含动态 PCM 槽位池大小）、固件诊断命令（tasks/stats/btinfo/codec/store/slots/status）、主机日志、音频 trace；支持标记、暂停、导出、清空。
   - **编码设置**：编码开关、LDAC/LHDC 码率与格式、TX 功率、主机格式、设备管理。
 - **实时指标**：USB 速率/位深/声道、编码格式、流 kbps 或 SBC bitpool、

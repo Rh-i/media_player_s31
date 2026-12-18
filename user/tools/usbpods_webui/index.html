@@ -611,8 +611,8 @@
               <div class="media-inline">
                 <label>选中文件 <input class="media-input" id="sd-path-input" style="flex:1 1 220px" placeholder="点击文件或输入 /sdcard/..."></label>
                 <button class="btn small" type="button" data-media-action="sd-read">读取前 256 B <span class="en">Read file</span></button>
-                <button class="btn small" type="button" data-media-action="aac-play">播放 AAC <span class="en">Play AAC</span></button>
-                <button class="btn small" type="button" data-media-action="aac-stop">停止 <span class="en">Stop</span></button>
+                <button class="btn small" type="button" data-media-action="media-play">播放音频 <span class="en">Play</span></button>
+                <button class="btn small" type="button" data-media-action="media-stop">停止 <span class="en">Stop</span></button>
               </div>
               <details class="sd-details">
                 <summary>分段读取 / Read a range</summary>
@@ -633,16 +633,19 @@
             <div class="group-head"><h2>外部 I2S 输入 <span class="en">External I2S input</span></h2><span class="spacer"></span><span class="dim mono" id="i2s-in-status" style="font-size:11px">--</span></div>
             <div class="group-body">
               <div class="hint"><span class="zh">I2S0 RX · BCLK=GPIO48 / WS=GPIO49 / DIN=GPIO50（可选 slave/master，最高 192k/24）</span><span class="en">I2S0 RX · BCLK=GPIO48 / WS=GPIO49 / DIN=GPIO50</span></div>
+              <div class="hint"><span class="zh">UART1 协调协议：发送 <code>SET I2S RATE &lt;hz&gt; BITS &lt;16|24&gt; ROLE &lt;master|slave&gt;</code>，外部设备回 <code>OK</code> 或 <code>ERR ...</code>（115200 8N1）。</span><span class="en">UART1: SET I2S RATE ... expects OK/ERR</span></div>
               <div class="media-inline">
                 <label>角色 <select class="media-input" id="i2s-in-role"><option value="slave">slave</option><option value="master">master</option></select></label>
                 <label>采样率 <select class="media-input" id="i2s-in-rate"><option value="48000">48 kHz</option><option value="44100">44.1 kHz</option><option value="96000">96 kHz</option><option value="88200">88.2 kHz</option><option value="176400">176.4 kHz</option><option value="192000">192 kHz</option><option value="32000">32 kHz</option><option value="16000">16 kHz</option><option value="8000">8 kHz</option></select></label>
                 <label>位深 <select class="media-input" id="i2s-in-bits"><option value="16">16</option><option value="24">24</option></select></label>
               </div>
               <div class="media-actions">
-                <button class="btn small primary" type="button" data-media-action="i2s-in-start">启动/应用 <span class="en">Start</span></button>
+                <button class="btn small primary" type="button" data-media-action="i2s-in-start">本地启动 <span class="en">Start local</span></button>
+                <button class="btn small primary" type="button" data-media-action="i2s-in-sync">UART 协商并启动 <span class="en">UART sync + start</span></button>
                 <button class="btn small" type="button" data-media-action="i2s-in-stop">停止 <span class="en">Stop</span></button>
                 <button class="btn small" type="button" data-media-action="i2s-in-read">读取一次 <span class="en">Read once</span></button>
               </div>
+              <div id="i2s-in-sync-state" class="dim mono" style="font-size:11px"></div>
               <div id="i2s-in-last" class="dim mono" style="font-size:11px"></div>
             </div>
           </div>
@@ -1763,8 +1766,8 @@
           if (isDir) {
             return `<div class="sd-item" data-media-action="sd-dir" data-path="${esc(e.path)}"><span class="name" title="${esc(e.path)}">[DIR] ${esc(name)}</span><span class="dim mono">文件夹</span><span class="dim mono">进入 ›</span></div>`;
           }
-          const playBtn = /\.aac$/i.test(e.path)
-            ? `<button class="btn small" type="button" data-media-action="aac-play-path" data-path="${esc(e.path)}">播放 <span class="en">Play</span></button>`
+          const playBtn = /\.(aac|wav|flac|mp3)$/i.test(e.path)
+            ? `<button class="btn small" type="button" data-media-action="media-play-path" data-path="${esc(e.path)}">播放 <span class="en">Play</span></button>`
             : "";
           return `<div class="sd-item" data-media-action="sd-file-read" data-path="${esc(e.path)}"><span class="name" title="${esc(e.path)}">${esc(name)}</span><span class="dim mono">${bytes(e.size)}</span><span class="row-actions"><button class="btn small" type="button" data-media-action="sd-read-path" data-path="${esc(e.path)}">读取 <span class="en">Read</span></button>${playBtn}</span></div>`;
         }).join("");
@@ -1806,15 +1809,22 @@
         }
       }
     }
-    const aac = m.aac || {};
+    const pl = m.player || {};
     if (el("sd-aac-state")) {
-      el("sd-aac-state").textContent = aac.active
-        ? `AAC：${aac.playing ? "播放中" : "空闲"} · 已解码 ${aac.frames} 帧 · ${khz(aac.rate)}/${aac.frame} 采样/帧 · 错误 ${aac.errors} · 重同步 ${aac.resync} · I2S 失败 ${aac.i2s_err}`
-        : "AAC：空闲 / idle";
+      const fmt = (pl.format && pl.format !== "none") ? String(pl.format).toUpperCase() : "--";
+      el("sd-aac-state").textContent = pl.active
+        ? `播放器：${pl.playing ? "播放中" : "空闲"} · ${fmt} ${khz(pl.src_rate)}/${pl.src_bits}bit → I2S1 ${khz(pl.i2s_rate)}/${pl.i2s_bits}bit · 已解码 ${pl.frames} 帧 · 错误 ${pl.errors} · I2S 失败 ${pl.i2s_err} · 蓝牙 ${pl.bt_frames} 帧`
+        : "播放器：空闲 / idle";
     }
     const iin = m.i2s_in || {};
     if (el("i2s-in-status")) {
-      el("i2s-in-status").textContent = `${iin.running ? "运行中" : "停止"} · ${khz(iin.rate)}/${iin.bits || "--"} bit · ${iin.role || "--"} · ${iin.bytes || 0} B / ${iin.frames || 0} 帧`;
+      el("i2s-in-status").textContent = `${iin.running ? "运行中" : "停止"} · ${khz(iin.rate)}/${iin.bits || "--"} bit · ${iin.role || "--"} · ${iin.bytes || 0} B / ${iin.frames || 0} 帧 · routed ${iin.routed || 0} (err ${iin.route_err || 0})`;
+    }
+    if (el("i2s-in-sync-state")) {
+      const sy = iin.sync;
+      el("i2s-in-sync-state").textContent = sy
+        ? `UART 协商：${sy.ok ? "成功" : "失败"} · ${khz(sy.rate)}/${sy.bits}bit/${sy.role} · reply=${sy.reply || "--"}`
+        : "UART 协商：尚未执行 / not run";
     }
     if (el("i2s-in-role") && document.activeElement !== el("i2s-in-role")) el("i2s-in-role").value = iin.role || "slave";
     if (el("i2s-in-rate") && iin.rate && [...el("i2s-in-rate").options].some((o) => Number(o.value) === Number(iin.rate)) && document.activeElement !== el("i2s-in-rate")) el("i2s-in-rate").value = String(iin.rate);
@@ -1909,29 +1919,30 @@
       api("sd_read", { path, offset: 0, length: 256 });
       return;
     }
-    if (act === "aac-play") {
+    if (act === "media-play" || act === "aac-play") {
       if (!inputPath) {
-        toast("请先选择 AAC 文件 / Select an AAC file first", false);
+        toast("请先选择音频文件 / Select an audio file first", false);
         return;
       }
-      api("aac_play", { path: inputPath });
+      api("media_play", { path: inputPath });
       return;
     }
-    if (act === "aac-play-path") {
+    if (act === "media-play-path" || act === "aac-play-path") {
       if (pathInput) pathInput.value = path;
-      api("aac_play", { path });
+      api("media_play", { path });
       return;
     }
-    if (act === "aac-stop") {
-      api("aac_stop");
+    if (act === "media-stop" || act === "aac-stop") {
+      api("media_stop");
       return;
     }
-    if (act === "i2s-in-start") {
-      api("i2s_in_start", {
+    if (act === "i2s-in-start" || act === "i2s-in-sync") {
+      const payload = {
         rate: Number(el("i2s-in-rate").value),
         bits: Number(el("i2s-in-bits").value),
         role: el("i2s-in-role").value,
-      });
+      };
+      api(act === "i2s-in-sync" ? "i2s_in_sync" : "i2s_in_start", payload);
       return;
     }
     if (act === "i2s-in-stop") {

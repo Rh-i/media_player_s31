@@ -5,7 +5,7 @@
 
 #include "tasks/task.hpp"
 
-#include "device/audio/aac_player.h"
+#include "device/audio/media_player.h"
 
 #include "esp_log.h"
 #include "freertos/FreeRTOS.h"
@@ -16,5 +16,5 @@ void media_task(void *arg)
     (void)arg;
     ESP_LOGI("media", "task start core=%d prio=%u",
              (int)xPortGetCoreID(), (unsigned)uxTaskPriorityGet(NULL));
-    aac_player_worker();
+    media_player_worker();
 }
