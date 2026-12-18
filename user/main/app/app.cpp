@@ -5,6 +5,7 @@
 
 #include "app/app.hpp"
 
+#include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
@@ -109,14 +110,30 @@ Status app_init(void)
     return Status::IO_ERROR;
   }
 
-  /* FDK-AAC 解码单帧需要约 35 KiB 栈（见 CAacDecoder_DecodeFrame），
-     媒体任务统一给足 48 KiB，覆盖 M4A/ADTS AAC 解码路径。 */
-  const BaseType_t media_created = xTaskCreatePinnedToCore(
-      media_task, "media", 49152, nullptr, 3, nullptr, 0);
-  if (media_created != pdPASS)
+  /* 媒体任务栈放到 PSRAM（FDK-AAC 的 CCE 大临时结构已改为堆分配，
+     解码栈帧约 592 B）。这样不占用紧张的内部 RAM；静态 TCB 留在内部。 */
+  constexpr size_t kMediaTaskStackBytes = 24576U;
+  static StaticTask_t s_media_task_tcb;
+  static StackType_t *s_media_task_stack = nullptr;
+  s_media_task_stack = static_cast<StackType_t *>(
+      heap_caps_aligned_alloc(16U, kMediaTaskStackBytes,
+                              MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
+  TaskHandle_t media_handle = nullptr;
+  if (s_media_task_stack != nullptr)
   {
-    ESP_LOGE(TAG, "create media task failed");
-    return Status::IO_ERROR;
+    media_handle = xTaskCreateStaticPinnedToCore(
+        media_task, "media",
+        (configSTACK_DEPTH_TYPE)(kMediaTaskStackBytes / sizeof(StackType_t)),
+        nullptr, 3, s_media_task_stack, &s_media_task_tcb, 0);
+  }
+  if (media_handle == nullptr)
+  {
+    ESP_LOGW(TAG, "media PSRAM stack unavailable; using internal stack");
+    if (xTaskCreatePinnedToCore(media_task, "media", 16384, nullptr, 3, nullptr, 0) != pdPASS)
+    {
+      ESP_LOGE(TAG, "create media task failed");
+      return Status::IO_ERROR;
+    }
   }
   const BaseType_t i2s_in_created = xTaskCreatePinnedToCore(
       i2s_input_task, "i2s_in", 8192, nullptr, 3, nullptr, 0);

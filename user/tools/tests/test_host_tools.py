@@ -263,7 +263,16 @@ class SourceInvariantTests(unittest.TestCase):
         self.assertIn("aac_decoder_open_raw", decoder)
         self.assertTrue((ROOT / "user/src/device/audio/media_m4a.c").exists())
         app = self.read("user/main/app/app.cpp")
-        self.assertIn("49152", app)
+        self.assertIn("MALLOC_CAP_SPIRAM", app)
+        self.assertIn("xTaskCreateStaticPinnedToCore", app)
+        self.assertIn("kMediaTaskStackBytes = 24576U", app)
+        self.assertNotIn("49152", app)
+        fdk_dec = self.read("user/components/fdk-aac/overrides/aacdecoder.cpp")
+        self.assertNotIn("CWorkBufferCore1 workBufferCore1;", fdk_dec)
+        self.assertIn("FDKcalloc(1, sizeof(*commonData))", fdk_dec)
+        fdk_alloc = self.read("user/components/fdk-aac/overrides/genericStds.cpp")
+        self.assertIn("FDK_setPsramAlloc", fdk_alloc)
+        self.assertIn("MALLOC_CAP_SPIRAM", fdk_alloc)
         html = self.read("user/tools/usbpods_webui/index.html")
         for token in ("MEDIA_COLLAPSE_KEY", "usbpods.media.collapsed.v1",
                       'data-media-collapse="codec"', 'data-media-collapse="uac2"',
@@ -276,6 +285,15 @@ class SourceInvariantTests(unittest.TestCase):
         self.assertNotIn('data-pro-tab="codec"', html)
         self.assertNotIn('data-pro-panel="codec"', html)
         self.assertNotIn('id="bt-out-status"', html)
+        self.assertNotIn('media-dashboard', html)
+        self.assertNotIn('codec-split', html)
+        self.assertIn("codec-stack", html)
+        self.assertLess(html.index('data-media-panel="uac2"'),
+                        html.index('data-media-panel="i2s_uart"'))
+        self.assertLess(html.index('data-media-panel="i2s_uart"'),
+                        html.index('data-media-panel="sd"'))
+        self.assertLess(html.index('data-media-panel="sd"'),
+                        html.index('data-media-panel="wired"'))
         py = self.read("user/tools/usbpods_webui/usbpods_webui.py")
         for token in ("_parse_route", "route_select_input", "route_select_output",
                       "route_set_format", "route stat"):

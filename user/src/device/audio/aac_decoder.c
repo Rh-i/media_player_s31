@@ -15,6 +15,11 @@
 
 #include "aacdecoder_lib.h"
 
+/* Decoder-side FDK allocations go to PSRAM; the encoder path (CPU1) keeps
+   internal RAM for real-time access. Implemented in FDK libSYS. */
+extern void FDK_setPsramAlloc(int enable);
+#define FDK_DEC_PSRAM(on) FDK_setPsramAlloc((on) ? 1 : 0)
+
 struct aac_decoder {
     HANDLE_AACDECODER handle;
     bool configured;
@@ -26,8 +31,10 @@ aac_decoder_t *aac_decoder_open(void)
     if (dec == NULL) {
         return NULL;
     }
+    FDK_DEC_PSRAM(1);
     dec->handle = aacDecoder_Open(TT_MP4_ADTS, 1U);
     if (dec->handle == NULL) {
+        FDK_DEC_PSRAM(0);
         free(dec);
         return NULL;
     }
@@ -36,10 +43,12 @@ aac_decoder_t *aac_decoder_open(void)
     if (aacDecoder_SetParam(dec->handle, AAC_PCM_MIN_OUTPUT_CHANNELS, 2) != AAC_DEC_OK ||
         aacDecoder_SetParam(dec->handle, AAC_PCM_MAX_OUTPUT_CHANNELS, 2) != AAC_DEC_OK) {
         aacDecoder_Close(dec->handle);
+        FDK_DEC_PSRAM(0);
         dec->handle = NULL;
         free(dec);
         return NULL;
     }
+    FDK_DEC_PSRAM(0);
     dec->configured = true;
     return dec;
 }
@@ -53,14 +62,17 @@ aac_decoder_t *aac_decoder_open_raw(const uint8_t *asc, size_t asc_len)
     if (dec == NULL) {
         return NULL;
     }
+    FDK_DEC_PSRAM(1);
     dec->handle = aacDecoder_Open(TT_MP4_RAW, 1U);
     if (dec->handle == NULL) {
+        FDK_DEC_PSRAM(0);
         free(dec);
         return NULL;
     }
     if (aacDecoder_SetParam(dec->handle, AAC_PCM_MIN_OUTPUT_CHANNELS, 2) != AAC_DEC_OK ||
         aacDecoder_SetParam(dec->handle, AAC_PCM_MAX_OUTPUT_CHANNELS, 2) != AAC_DEC_OK) {
         aacDecoder_Close(dec->handle);
+        FDK_DEC_PSRAM(0);
         dec->handle = NULL;
         free(dec);
         return NULL;
@@ -69,10 +81,12 @@ aac_decoder_t *aac_decoder_open_raw(const uint8_t *asc, size_t asc_len)
     const UINT lengths[1] = { (UINT)asc_len };
     if (aacDecoder_ConfigRaw(dec->handle, conf, lengths) != AAC_DEC_OK) {
         aacDecoder_Close(dec->handle);
+        FDK_DEC_PSRAM(0);
         dec->handle = NULL;
         free(dec);
         return NULL;
     }
+    FDK_DEC_PSRAM(0);
     dec->configured = true;
     return dec;
 }
@@ -83,7 +97,9 @@ void aac_decoder_close(aac_decoder_t *dec)
         return;
     }
     if (dec->handle != NULL) {
+        FDK_DEC_PSRAM(1);
         aacDecoder_Close(dec->handle);
+        FDK_DEC_PSRAM(0);
         dec->handle = NULL;
     }
     free(dec);
@@ -115,7 +131,9 @@ int aac_decoder_decode(aac_decoder_t *dec,
         size_t remain = in_len;
         UINT size = (remain > (size_t)UINT32_MAX) ? UINT32_MAX : (UINT)remain;
         UINT valid = size;
+        FDK_DEC_PSRAM(1);
         AAC_DECODER_ERROR err = aacDecoder_Fill(dec->handle, &ptr, &size, &valid);
+        FDK_DEC_PSRAM(0);
         if (err != AAC_DEC_OK) {
             return AAC_DECODER_ERR_FILL;
         }
@@ -130,7 +148,9 @@ int aac_decoder_decode(aac_decoder_t *dec,
     }
     INT_PCM *out = (INT_PCM *)(void *)pcm_out;
     const INT time_data_size = (INT)(max_frames * 2U);
+    FDK_DEC_PSRAM(1);
     AAC_DECODER_ERROR derr = aacDecoder_DecodeFrame(dec->handle, out, time_data_size, 0U);
+    FDK_DEC_PSRAM(0);
     if (derr == AAC_DEC_NOT_ENOUGH_BITS) {
         return AAC_DECODER_NEED_MORE;
     }

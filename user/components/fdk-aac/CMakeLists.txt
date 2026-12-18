@@ -28,13 +28,27 @@ file(GLOB fdk_srcs
     "${FDK_ROOT}/libSYS/src/*.cpp"
 )
 
+# Local overrides (kept in this repo so the pinned fdk-aac submodule stays clean):
+# - aacdecoder.cpp: move CCE temporaries off stack into heap/WorkBufferCore1
+# - genericStds.cpp: add per-core FDK_setPsramAlloc() for decoder allocations
+list(REMOVE_ITEM fdk_srcs
+    "${FDK_ROOT}/libAACdec/src/aacdecoder.cpp"
+    "${FDK_ROOT}/libSYS/src/genericStds.cpp"
+)
+list(APPEND fdk_srcs
+    "${CMAKE_CURRENT_LIST_DIR}/overrides/aacdecoder.cpp"
+    "${CMAKE_CURRENT_LIST_DIR}/overrides/genericStds.cpp"
+)
+
 idf_component_register(
     SRCS ${fdk_srcs}
+    PRIV_REQUIRES freertos heap
     INCLUDE_DIRS
         "${FDK_ROOT}/libAACenc/include"
         "${FDK_ROOT}/libAACdec/include"
         "${FDK_ROOT}/libSYS/include"
     PRIV_INCLUDE_DIRS
+        "${FDK_ROOT}/libAACdec/src"
         "${FDK_ROOT}/libArithCoding/include"
         "${FDK_ROOT}/libDRCdec/include"
         "${FDK_ROOT}/libFDK/include"

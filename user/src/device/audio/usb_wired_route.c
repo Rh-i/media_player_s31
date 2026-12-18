@@ -18,7 +18,7 @@
 
 static const char *TAG = "usb_wired";
 
-#define USB_WIRED_RING_FRAMES   2048U
+#define USB_WIRED_RING_FRAMES   1024U
 #define USB_WIRED_POLL_FRAMES   240U
 #define USB_WIRED_OUT_CAP       512U
 #define USB_WIRED_IDLE_MS       150U

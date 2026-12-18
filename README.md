@@ -25,7 +25,7 @@
 - **M1**：SD 卡挂载、I2S0 RX、I2S1 TX、UART1、旋钮编码器模块与控制台命令已加入并可构建/上板
 - **M2**：新增 `device/audio/audio_route.[ch]`，蓝牙层不再直接依赖 USB 状态查询，USB→蓝牙保持原行为
 - **M4 本地播放（已实现）**：`media_player.[ch]` + `media_decoder.[ch]` 支持 SD 卡 WAV / FLAC / MP3 / ADTS AAC / M4A(MP4 AAC) 解码；按路由所选 sink 独占输出到 I2S1（最高 192k/24）或蓝牙 A2DP（最高 96k/24）；控制台 `player/play <file>/stop`（`aac` 旧命令保留别名）
-- **WebUI 媒体与外设页**：详细参数合并为「概览 / 诊断 / 媒体」三页；「媒体」页顶部路由区选择独占输入（UAC2 / I2S+UART / SD）与独占输出（蓝牙 / 有线 I2S），显示当前输入/输出 kHz/bit 与蓝牙 codec 状态；蓝牙编码设置（原「编码设置」页）已收入媒体页，成为可折叠的「蓝牙编码与格式」面板（编码开关、LDAC/LHDC 参数、主机格式、设备管理）；SD / UAC2 / I2S+UART / 有线 I2S 面板同样可手动折叠（默认全展开、localStorage 持久化、永不自动收起）；可挂载 SD、面包屑浏览目录、读取文件内容、播放/停止 WAV/FLAC/MP3/AAC(ADTS)/M4A
+- **WebUI 媒体与外设页**：详细参数合并为「概览 / 诊断 / 媒体」三页；「媒体」页顶部路由区选择独占输入（UAC2 / I2S+UART / SD）与独占输出（蓝牙 / 有线 I2S），显示当前输入/输出 kHz/bit 与蓝牙 codec 状态；蓝牙编码设置（原「编码设置」页）已收入媒体页，成为可折叠的「蓝牙编码与格式」面板（编码开关、LDAC/LHDC 参数、主机格式、设备管理）；媒体页采用**单列纵向顺序**（不分栏），SD / UAC2 / I2S+UART / 有线 I2S 面板同样可手动折叠（默认全展开、localStorage 持久化、永不自动收起）；可挂载 SD、面包屑浏览目录、读取文件内容、播放/停止 WAV/FLAC/MP3/AAC(ADTS)/M4A
 - **外部 I2S0 输入路由**：I2S0 RX 同时送 I2S1 有线输出和蓝牙 A2DP；UART1 协议 `SET I2S RATE <hz> BITS <16|24> ROLE <master|slave>`（外部回 `OK`/`ERR`）
 - **采样率/位深策略**：有线 I2S1 最高 192k/24；蓝牙最高 96k/24（SBC/AAC/AAC-ELD 48k/16）；所有路径只降采样不升采样，唯一例外是蓝牙输出 44.1k→48k；有线目标高于输入时无效/静音并提示；位深可 24→16 降或 16→24 填充；外部 I2S 输入通过 UART1 协调采样率
 - **独占路由与 USB→有线路由**：`route src usb|i2s|sd`、`route sink bt|wired`、`route fmt <auto|rate> <auto|16|24>`、`route stat`；UAC2→有线 I2S1 已实现（ISR 入环 + CPU0 重采样/写出）；SD/I2S 只写所选 sink；`.m4a` 仅支持 AAC 音轨（ALAC 不支持）

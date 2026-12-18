@@ -201,9 +201,6 @@
   .node.hot .lab { color: var(--accent); }
   .node .ok { color: var(--ok); }
   .split { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
-  .codec-split { align-items: start; }
-  .codec-split > div { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
-  .codec-split > .group, .codec-split > div > .group { margin-bottom: 0; }
   .manage-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .manage-grid .wide { grid-column: 1 / -1; }
   .btn-row { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -451,7 +448,7 @@
     border: 1px solid var(--line); background: var(--surface-3);
     color: var(--muted); font: 10px/1.4 var(--mono); white-space: nowrap;
   }
-  .route-board { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 14px; align-items: stretch; }
+  .route-board { display: flex; flex-direction: column; gap: 10px; align-items: stretch; }
   .route-side {
     display: flex; flex-direction: column; gap: 10px; min-width: 0;
     padding: 13px; border: 1px solid var(--line); border-radius: 11px; background: var(--surface-2);
@@ -483,10 +480,7 @@
   .route-format .fmt-label .en { display: inline; margin-left: 3px; font-size: 8.5px; }
   .route-format b { font-weight: 600; white-space: nowrap; }
   .route-format-sub { font-size: 10px; color: var(--muted); line-height: 1.4; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .route-flow { display: grid; grid-template-rows: 1fr auto 1fr; place-items: center; min-width: 22px; color: var(--accent); }
-  .route-flow b { font-size: 17px; font-weight: 500; line-height: 1; }
-  .route-flow span { width: 1px; height: 100%; background: linear-gradient(var(--line), transparent); }
-  .route-flow span:last-child { background: linear-gradient(transparent, var(--line)); }
+  .route-flow { display: grid; place-items: center; height: 12px; color: var(--accent); font-size: 15px; line-height: 1; }
   .route-note {
     display: flex; align-items: flex-start; gap: 8px; margin-top: 12px; padding: 8px 11px;
     border: 1px solid var(--line); border-radius: 9px; background: var(--surface-2);
@@ -502,8 +496,6 @@
   .route-note.bad { border-color: rgba(212, 122, 122, .4); background: rgba(212, 122, 122, .07); color: var(--bad); }
   .route-note.bad::before { content: "!"; background: rgba(212, 122, 122, .16); color: var(--bad); }
 
-  .media-dashboard { display: grid; grid-template-columns: minmax(0, 1.04fr) minmax(0, .96fr); gap: 16px; align-items: start; }
-  .media-col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
   .media-panel { margin: 0; border-radius: 12px; }
   .media-panel .group-head {
     display: flex; align-items: center; gap: 9px; flex-wrap: nowrap;
@@ -602,15 +594,9 @@
   .media-pre { white-space: pre-wrap; word-break: break-all; font-family: var(--mono); font-size: 11px; line-height: 1.5; background: var(--surface-2); border: 1px solid var(--line); padding: 10px; border-radius: 8px; max-height: 300px; overflow: auto; margin-top: 8px; }
   .codec-panel .group-body { padding: 14px; }
   .codec-panel #codec-panels .group { margin-bottom: 0; border-radius: 9px; background: var(--surface-2); }
-  .codec-panel .codec-split { gap: 14px; }
-  .codec-panel .codec-split > div { gap: 14px; }
+  .codec-stack { display: flex; flex-direction: column; gap: 14px; }
 
-  @media (max-width: 900px) {
-    .media-dashboard { grid-template-columns: 1fr; }
-  }
   @media (max-width: 720px) {
-    .route-board { grid-template-columns: 1fr; }
-    .route-flow { display: none; }
     .media-panel .group-head { flex-wrap: wrap; }
     .media-title { flex: 1 1 100%; }
     .media-status { order: 3; flex: 1 1 auto; max-width: calc(100% - 96px); text-align: left; }
@@ -786,7 +772,7 @@
               <div class="route-format-sub" id="route-input-meta">等待音源 / Waiting</div>
             </div>
           </div>
-          <div class="route-flow" aria-hidden="true"><span></span><b>→</b><span></span></div>
+          <div class="route-flow" aria-hidden="true">↓</div>
           <div class="route-side">
             <div class="route-side-label"><span class="route-dot out"></span>输出 <small>OUTPUT · 二选一</small></div>
             <div class="route-seg" role="group" aria-label="输出选择 / Output selection">
@@ -816,156 +802,150 @@
         </div>
       </section>
 
-      <div class="media-dashboard">
-        <div class="media-col">
-          <section class="group media-panel" data-media-panel="uac2">
-            <div class="group-head">
-              <div class="media-title">
-                <span class="media-badge">USB</span>
-                <div><h2>UAC2 输入 <span class="en">USB UAC2 input</span></h2></div>
-              </div>
-              <span class="media-status" id="uac2-status">--</span>
-              <button class="btn small media-collapse" type="button" data-media-collapse="uac2" aria-expanded="true">▾ 收起 <span class="en">Collapse</span></button>
-            </div>
-            <div class="group-body" data-media-panel-body="uac2">
-              <div class="media-hint"><span class="zh">UAC2 输入格式由主机协商（显示当前 rate/bit）；输出只降采样，不升采样。</span><span class="en">Host-negotiated format (display only). Outputs downsample only.</span></div>
-              <div id="uac2-format-state" class="media-readout">--</div>
-              <div class="media-actions">
-                <button class="btn small primary" type="button" data-media-action="route-src" data-src="usb">选择为输入 <span class="en">Use as input</span></button>
-              </div>
-            </div>
-          </section>
-
-          <section class="group media-panel" data-media-panel="sd">
-            <div class="group-head">
-              <div class="media-title">
-                <span class="media-badge sd">SD</span>
-                <div><h2>SD 卡输入 <span class="en">SD card input</span></h2></div>
-              </div>
-              <span class="media-status" id="sd-status-line">--</span>
-              <button class="btn small media-collapse" type="button" data-media-collapse="sd" aria-expanded="true">▾ 收起 <span class="en">Collapse</span></button>
-            </div>
-            <div class="group-body" data-media-panel-body="sd">
-              <div class="media-toolbar">
-                <button class="btn small primary" type="button" data-media-action="sd-mount">挂载 <span class="en">Mount</span></button>
-                <button class="btn small" type="button" data-media-action="sd-umount">卸载 <span class="en">Unmount</span></button>
-                <button class="btn small" type="button" data-media-action="sd-refresh">刷新状态 <span class="en">Refresh</span></button>
-              </div>
-              <div class="sd-breadcrumb" id="sd-breadcrumb"></div>
-              <div id="sd-listing-note" class="media-listing-note"></div>
-              <div id="sd-entries" class="sd-list"></div>
-              <div class="media-filebar">
-                <label class="media-field media-field-grow"><span>选中文件 <span class="en">Selected file</span></span>
-                  <input class="media-input" id="sd-path-input" placeholder="点击文件或输入 /sdcard/...">
-                </label>
-                <div class="media-filebar-actions">
-                  <button class="btn small" type="button" data-media-action="sd-read">读取前 256 B <span class="en">Read</span></button>
-                  <button class="btn small primary" type="button" data-media-action="media-play">播放音频 <span class="en">Play</span></button>
-                  <button class="btn small" type="button" data-media-action="media-stop">停止 <span class="en">Stop</span></button>
-                </div>
-              </div>
-              <details class="sd-details">
-                <summary>分段读取 / Read a range</summary>
-                <div class="media-inline">
-                  <label class="media-mini-field"><span>偏移 <span class="en">Offset</span></span><input class="media-input" id="sd-read-offset" type="number" min="0" value="0" style="width:92px"></label>
-                  <label class="media-mini-field"><span>长度 <span class="en">Length</span></span><input class="media-input" id="sd-read-length" type="number" min="1" max="256" value="256" style="width:80px"></label>
-                  <button class="btn small" type="button" data-media-action="sd-read-range">读取指定范围 <span class="en">Read range</span></button>
-                </div>
-              </details>
-              <div id="sd-read-meta" class="dim mono media-readout"></div>
-              <pre class="media-pre" id="sd-read-preview" hidden></pre>
-              <div id="sd-aac-state" class="media-readout"></div>
-            </div>
-          </section>
+      <section class="group media-panel" data-media-panel="uac2">
+        <div class="group-head">
+          <div class="media-title">
+            <span class="media-badge">USB</span>
+            <div><h2>UAC2 输入 <span class="en">USB UAC2 input</span></h2></div>
+          </div>
+          <span class="media-status" id="uac2-status">--</span>
+          <button class="btn small media-collapse" type="button" data-media-collapse="uac2" aria-expanded="true">▾ 收起 <span class="en">Collapse</span></button>
         </div>
-
-        <div class="media-col">
-          <section class="group media-panel" data-media-panel="i2s_uart">
-            <div class="group-head">
-              <div class="media-title">
-                <span class="media-badge">I2S</span>
-                <div><h2>外部 I2S + UART 输入 <span class="en">External I2S + UART input</span></h2></div>
-              </div>
-              <span class="media-status" id="i2s-in-status">--</span>
-              <button class="btn small media-collapse" type="button" data-media-collapse="i2s_uart" aria-expanded="true">▾ 收起 <span class="en">Collapse</span></button>
-            </div>
-            <div class="group-body" data-media-panel-body="i2s_uart">
-              <div class="media-hint">
-                <span class="zh">I2S0 RX · BCLK=GPIO48 / WS=GPIO49 / DIN=GPIO50（slave/master 可配，最高 192k/24）。UART1 协议：<code>SET I2S RATE &lt;hz&gt; BITS &lt;16|24&gt; ROLE &lt;master|slave&gt;</code> → 外部回 <code>OK</code>/<code>ERR</code>。</span>
-                <span class="en">I2S0 RX on GPIO48/49/50 (up to 192k/24). UART1: SET I2S RATE ... expects OK/ERR.</span>
-              </div>
-              <div class="media-form">
-                <label class="media-field"><span>角色 <span class="en">Role</span></span>
-                  <select class="media-input" id="i2s-in-role"><option value="slave">slave</option><option value="master">master</option></select>
-                </label>
-                <label class="media-field"><span>采样率 <span class="en">Rate</span></span>
-                  <select class="media-input" id="i2s-in-rate"><option value="48000">48 kHz</option><option value="44100">44.1 kHz</option><option value="96000">96 kHz</option><option value="88200">88.2 kHz</option><option value="176400">176.4 kHz</option><option value="192000">192 kHz</option><option value="32000">32 kHz</option><option value="16000">16 kHz</option><option value="8000">8 kHz</option></select>
-                </label>
-                <label class="media-field"><span>位深 <span class="en">Bits</span></span>
-                  <select class="media-input" id="i2s-in-bits"><option value="16">16</option><option value="24">24</option></select>
-                </label>
-              </div>
-              <div class="media-actions">
-                <button class="btn small primary" type="button" data-media-action="i2s-in-start">本地启动 <span class="en">Start local</span></button>
-                <button class="btn small primary" type="button" data-media-action="i2s-in-sync">UART 协商并启动 <span class="en">UART sync</span></button>
-                <button class="btn small" type="button" data-media-action="i2s-in-stop">停止 <span class="en">Stop</span></button>
-                <button class="btn small" type="button" data-media-action="i2s-in-read">读取一次 <span class="en">Read once</span></button>
-              </div>
-              <div class="media-readouts">
-                <div id="i2s-in-sync-state" class="media-readout"></div>
-                <div id="i2s-in-last" class="media-readout"></div>
-              </div>
-              <div class="media-subhead">UART1 外部串口 <span class="en">UART1 external</span><span class="spacer"></span><span class="media-subhead-status" id="uart1-status">--</span></div>
-              <div class="media-hint compact"><span class="zh">UART1 · TX=GPIO51 / RX=GPIO52 · 8N1 · 115200</span><span class="en">UART1 · TX=GPIO51 / RX=GPIO52 · 8N1</span></div>
-              <div class="media-form media-form-uart">
-                <label class="media-field"><span>波特率 <span class="en">Baud</span></span>
-                  <div class="media-send-row"><input class="media-input" id="uart1-baud" type="number" value="115200"><button class="btn small" type="button" data-media-action="uart1-init">设置 <span class="en">Apply</span></button></div>
-                </label>
-                <label class="media-field"><span>读取 (ms) <span class="en">Read ms</span></span>
-                  <div class="media-send-row"><input class="media-input" id="uart1-read-ms" type="number" value="100" min="1" max="1000"><button class="btn small" type="button" data-media-action="uart1-read">读取 <span class="en">Read</span></button></div>
-                </label>
-                <label class="media-field media-field-grow"><span>发送文本 <span class="en">Send text</span></span>
-                  <div class="media-send-row"><input class="media-input" id="uart1-send-text" placeholder="发送文本 / Send text"><button class="btn small primary" type="button" data-media-action="uart1-send">发送 <span class="en">Send</span></button></div>
-                </label>
-              </div>
-              <div id="uart1-last" class="media-readout" style="margin-top:8px"></div>
-            </div>
-          </section>
-
-          <section class="group media-panel" data-media-panel="wired">
-            <div class="group-head">
-              <div class="media-title">
-                <span class="media-badge out">OUT</span>
-                <div><h2>有线 I2S 输出 <span class="en">Wired I2S output</span></h2></div>
-              </div>
-              <span class="media-status" id="i2s-out-status">--</span>
-              <button class="btn small media-collapse" type="button" data-media-collapse="wired" aria-expanded="true">▾ 收起 <span class="en">Collapse</span></button>
-            </div>
-            <div class="group-body" data-media-panel-body="wired">
-              <div class="media-hint"><span class="zh">I2S1 TX · BCLK=GPIO42 / WS=GPIO46 / DOUT=GPIO56（master，最高 192k/24）。目标采样率高于输入时拒绝输出，不升采样。</span><span class="en">I2S1 TX on GPIO42/46/56 (master, up to 192k/24). No upsampling.</span></div>
-              <div class="media-form">
-                <label class="media-field"><span>目标采样率 <span class="en">Target rate</span></span>
-                  <select class="media-input" id="i2s-out-rate"><option value="0" selected>跟随输入 / Auto</option><option value="44100">44.1 kHz</option><option value="48000">48 kHz</option><option value="88200">88.2 kHz</option><option value="96000">96 kHz</option><option value="176400">176.4 kHz</option><option value="192000">192 kHz</option><option value="32000">32 kHz</option><option value="16000">16 kHz</option><option value="8000">8 kHz</option></select>
-                </label>
-                <label class="media-field"><span>目标位深 <span class="en">Target bits</span></span>
-                  <select class="media-input" id="i2s-out-bits"><option value="0" selected>跟随输入 / Auto</option><option value="16">16</option><option value="24">24</option></select>
-                </label>
-                <label class="media-field"><span>音量 <span class="en">Volume</span></span>
-                  <input class="media-input" id="i2s-out-vol" type="number" min="0" max="100" value="100">
-                </label>
-              </div>
-              <div class="media-actions">
-                <button class="btn small primary" type="button" data-media-action="route-format-apply">应用有线格式 <span class="en">Apply format</span></button>
-                <button class="btn small" type="button" data-media-action="route-sink" data-sink="wired">选择为输出 <span class="en">Use as output</span></button>
-                <button class="btn small" type="button" data-media-action="i2s-out-vol">设置音量 <span class="en">Set volume</span></button>
-                <button class="btn small" type="button" data-media-action="i2s-out-tone">测试音 1k/100ms <span class="en">Test tone</span></button>
-                <button class="btn small" type="button" data-media-action="i2s-out-stop">停止本地输出 <span class="en">Stop local</span></button>
-              </div>
-              <div id="i2s-out-format-note" class="media-readout"></div>
-            </div>
-          </section>
+        <div class="group-body" data-media-panel-body="uac2">
+          <div class="media-hint"><span class="zh">UAC2 输入格式由主机协商（显示当前 rate/bit）；输出只降采样，不升采样。</span><span class="en">Host-negotiated format (display only). Outputs downsample only.</span></div>
+          <div id="uac2-format-state" class="media-readout">--</div>
+          <div class="media-actions">
+            <button class="btn small primary" type="button" data-media-action="route-src" data-src="usb">选择为输入 <span class="en">Use as input</span></button>
+          </div>
         </div>
-      </div>
+      </section>
+
+      <section class="group media-panel" data-media-panel="i2s_uart">
+        <div class="group-head">
+          <div class="media-title">
+            <span class="media-badge">I2S</span>
+            <div><h2>外部 I2S + UART 输入 <span class="en">External I2S + UART input</span></h2></div>
+          </div>
+          <span class="media-status" id="i2s-in-status">--</span>
+          <button class="btn small media-collapse" type="button" data-media-collapse="i2s_uart" aria-expanded="true">▾ 收起 <span class="en">Collapse</span></button>
+        </div>
+        <div class="group-body" data-media-panel-body="i2s_uart">
+          <div class="media-hint">
+            <span class="zh">I2S0 RX · BCLK=GPIO48 / WS=GPIO49 / DIN=GPIO50（slave/master 可配，最高 192k/24）。UART1 协议：<code>SET I2S RATE &lt;hz&gt; BITS &lt;16|24&gt; ROLE &lt;master|slave&gt;</code> → 外部回 <code>OK</code>/<code>ERR</code>。</span>
+            <span class="en">I2S0 RX on GPIO48/49/50 (up to 192k/24). UART1: SET I2S RATE ... expects OK/ERR.</span>
+          </div>
+          <div class="media-form">
+            <label class="media-field"><span>角色 <span class="en">Role</span></span>
+              <select class="media-input" id="i2s-in-role"><option value="slave">slave</option><option value="master">master</option></select>
+            </label>
+            <label class="media-field"><span>采样率 <span class="en">Rate</span></span>
+              <select class="media-input" id="i2s-in-rate"><option value="48000">48 kHz</option><option value="44100">44.1 kHz</option><option value="96000">96 kHz</option><option value="88200">88.2 kHz</option><option value="176400">176.4 kHz</option><option value="192000">192 kHz</option><option value="32000">32 kHz</option><option value="16000">16 kHz</option><option value="8000">8 kHz</option></select>
+            </label>
+            <label class="media-field"><span>位深 <span class="en">Bits</span></span>
+              <select class="media-input" id="i2s-in-bits"><option value="16">16</option><option value="24">24</option></select>
+            </label>
+          </div>
+          <div class="media-actions">
+            <button class="btn small primary" type="button" data-media-action="i2s-in-start">本地启动 <span class="en">Start local</span></button>
+            <button class="btn small primary" type="button" data-media-action="i2s-in-sync">UART 协商并启动 <span class="en">UART sync</span></button>
+            <button class="btn small" type="button" data-media-action="i2s-in-stop">停止 <span class="en">Stop</span></button>
+            <button class="btn small" type="button" data-media-action="i2s-in-read">读取一次 <span class="en">Read once</span></button>
+          </div>
+          <div class="media-readouts">
+            <div id="i2s-in-sync-state" class="media-readout"></div>
+            <div id="i2s-in-last" class="media-readout"></div>
+          </div>
+          <div class="media-subhead">UART1 外部串口 <span class="en">UART1 external</span><span class="spacer"></span><span class="media-subhead-status" id="uart1-status">--</span></div>
+          <div class="media-hint compact"><span class="zh">UART1 · TX=GPIO51 / RX=GPIO52 · 8N1 · 115200</span><span class="en">UART1 · TX=GPIO51 / RX=GPIO52 · 8N1</span></div>
+          <div class="media-form media-form-uart">
+            <label class="media-field"><span>波特率 <span class="en">Baud</span></span>
+              <div class="media-send-row"><input class="media-input" id="uart1-baud" type="number" value="115200"><button class="btn small" type="button" data-media-action="uart1-init">设置 <span class="en">Apply</span></button></div>
+            </label>
+            <label class="media-field"><span>读取 (ms) <span class="en">Read ms</span></span>
+              <div class="media-send-row"><input class="media-input" id="uart1-read-ms" type="number" value="100" min="1" max="1000"><button class="btn small" type="button" data-media-action="uart1-read">读取 <span class="en">Read</span></button></div>
+            </label>
+            <label class="media-field media-field-grow"><span>发送文本 <span class="en">Send text</span></span>
+              <div class="media-send-row"><input class="media-input" id="uart1-send-text" placeholder="发送文本 / Send text"><button class="btn small primary" type="button" data-media-action="uart1-send">发送 <span class="en">Send</span></button></div>
+            </label>
+          </div>
+          <div id="uart1-last" class="media-readout" style="margin-top:8px"></div>
+        </div>
+      </section>
+
+      <section class="group media-panel" data-media-panel="sd">
+        <div class="group-head">
+          <div class="media-title">
+            <span class="media-badge sd">SD</span>
+            <div><h2>SD 卡输入 <span class="en">SD card input</span></h2></div>
+          </div>
+          <span class="media-status" id="sd-status-line">--</span>
+          <button class="btn small media-collapse" type="button" data-media-collapse="sd" aria-expanded="true">▾ 收起 <span class="en">Collapse</span></button>
+        </div>
+        <div class="group-body" data-media-panel-body="sd">
+          <div class="media-toolbar">
+            <button class="btn small primary" type="button" data-media-action="sd-mount">挂载 <span class="en">Mount</span></button>
+            <button class="btn small" type="button" data-media-action="sd-umount">卸载 <span class="en">Unmount</span></button>
+            <button class="btn small" type="button" data-media-action="sd-refresh">刷新状态 <span class="en">Refresh</span></button>
+          </div>
+          <div class="sd-breadcrumb" id="sd-breadcrumb"></div>
+          <div id="sd-listing-note" class="media-listing-note"></div>
+          <div id="sd-entries" class="sd-list"></div>
+          <div class="media-filebar">
+            <label class="media-field media-field-grow"><span>选中文件 <span class="en">Selected file</span></span>
+              <input class="media-input" id="sd-path-input" placeholder="点击文件或输入 /sdcard/...">
+            </label>
+            <div class="media-filebar-actions">
+              <button class="btn small" type="button" data-media-action="sd-read">读取前 256 B <span class="en">Read</span></button>
+              <button class="btn small primary" type="button" data-media-action="media-play">播放音频 <span class="en">Play</span></button>
+              <button class="btn small" type="button" data-media-action="media-stop">停止 <span class="en">Stop</span></button>
+            </div>
+          </div>
+          <details class="sd-details">
+            <summary>分段读取 / Read a range</summary>
+            <div class="media-inline">
+              <label class="media-mini-field"><span>偏移 <span class="en">Offset</span></span><input class="media-input" id="sd-read-offset" type="number" min="0" value="0" style="width:92px"></label>
+              <label class="media-mini-field"><span>长度 <span class="en">Length</span></span><input class="media-input" id="sd-read-length" type="number" min="1" max="256" value="256" style="width:80px"></label>
+              <button class="btn small" type="button" data-media-action="sd-read-range">读取指定范围 <span class="en">Read range</span></button>
+            </div>
+          </details>
+          <div id="sd-read-meta" class="dim mono media-readout"></div>
+          <pre class="media-pre" id="sd-read-preview" hidden></pre>
+          <div id="sd-aac-state" class="media-readout"></div>
+        </div>
+      </section>
+
+      <section class="group media-panel" data-media-panel="wired">
+        <div class="group-head">
+          <div class="media-title">
+            <span class="media-badge out">OUT</span>
+            <div><h2>有线 I2S 输出 <span class="en">Wired I2S output</span></h2></div>
+          </div>
+          <span class="media-status" id="i2s-out-status">--</span>
+          <button class="btn small media-collapse" type="button" data-media-collapse="wired" aria-expanded="true">▾ 收起 <span class="en">Collapse</span></button>
+        </div>
+        <div class="group-body" data-media-panel-body="wired">
+          <div class="media-hint"><span class="zh">I2S1 TX · BCLK=GPIO42 / WS=GPIO46 / DOUT=GPIO56（master，最高 192k/24）。目标采样率高于输入时拒绝输出，不升采样。</span><span class="en">I2S1 TX on GPIO42/46/56 (master, up to 192k/24). No upsampling.</span></div>
+          <div class="media-form">
+            <label class="media-field"><span>目标采样率 <span class="en">Target rate</span></span>
+              <select class="media-input" id="i2s-out-rate"><option value="0" selected>跟随输入 / Auto</option><option value="44100">44.1 kHz</option><option value="48000">48 kHz</option><option value="88200">88.2 kHz</option><option value="96000">96 kHz</option><option value="176400">176.4 kHz</option><option value="192000">192 kHz</option><option value="32000">32 kHz</option><option value="16000">16 kHz</option><option value="8000">8 kHz</option></select>
+            </label>
+            <label class="media-field"><span>目标位深 <span class="en">Target bits</span></span>
+              <select class="media-input" id="i2s-out-bits"><option value="0" selected>跟随输入 / Auto</option><option value="16">16</option><option value="24">24</option></select>
+            </label>
+            <label class="media-field"><span>音量 <span class="en">Volume</span></span>
+              <input class="media-input" id="i2s-out-vol" type="number" min="0" max="100" value="100">
+            </label>
+          </div>
+          <div class="media-actions">
+            <button class="btn small primary" type="button" data-media-action="route-format-apply">应用有线格式 <span class="en">Apply format</span></button>
+            <button class="btn small" type="button" data-media-action="route-sink" data-sink="wired">选择为输出 <span class="en">Use as output</span></button>
+            <button class="btn small" type="button" data-media-action="i2s-out-vol">设置音量 <span class="en">Set volume</span></button>
+            <button class="btn small" type="button" data-media-action="i2s-out-tone">测试音 1k/100ms <span class="en">Test tone</span></button>
+            <button class="btn small" type="button" data-media-action="i2s-out-stop">停止本地输出 <span class="en">Stop local</span></button>
+          </div>
+          <div id="i2s-out-format-note" class="media-readout"></div>
+        </div>
+      </section>
     </div>
   </section>
 </main>
@@ -2010,7 +1990,7 @@
         </div>
       </div>`);
 
-    el("codec-panels").innerHTML = `<div class="split codec-split"><div>${left}${manage}</div><div>${active}${output}</div></div>`;
+    el("codec-panels").innerHTML = `<div class="codec-stack">${left}${active}${output}${manage}</div>`;
   }
 
   // ---------------------------------------------------------------- media
