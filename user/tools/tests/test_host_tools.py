@@ -275,20 +275,26 @@ class SourceInvariantTests(unittest.TestCase):
         self.assertIn("MALLOC_CAP_SPIRAM", fdk_alloc)
         html = self.read("user/tools/usbpods_webui/index.html")
         for token in ("MEDIA_COLLAPSE_KEY", "usbpods.media.collapsed.v1",
-                      'data-media-collapse="codec"', 'data-media-collapse="uac2"',
-                      'data-media-collapse="sd"', 'data-media-collapse="i2s_uart"',
-                      'data-media-collapse="wired"', "route-input-fmt",
-                      "route-input-meta", "route-output-fmt", "route-output-meta",
-                      'id="codec-panels"', 'id="codec-panel-status"',
-                      "(aac|m4a|wav|flac|mp3)"):
+                      'data-media-collapse="codec"', 'data-media-collapse="sd"',
+                      'data-media-collapse="i2s_uart"', 'data-media-collapse="wired"',
+                      "route-input-fmt", "route-input-meta", "route-output-fmt",
+                      "route-output-meta", 'id="codec-panels"',
+                      'id="codec-panel-status"', "(aac|m4a|wav|flac|mp3)",
+                      "position: sticky; top: 0;",
+                      "grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr)"):
             self.assertIn(token, html)
         self.assertNotIn('data-pro-tab="codec"', html)
         self.assertNotIn('data-pro-panel="codec"', html)
         self.assertNotIn('id="bt-out-status"', html)
+        self.assertNotIn('data-media-panel="uac2"', html)
+        self.assertNotIn('data-media-collapse="uac2"', html)
+        self.assertNotIn('id="uac2-status"', html)
+        self.assertNotIn('id="uac2-format-state"', html)
+        self.assertNotIn('groupHtml("设备管理"', html)
         self.assertNotIn('media-dashboard', html)
         self.assertNotIn('codec-split', html)
         self.assertIn("codec-stack", html)
-        self.assertLess(html.index('data-media-panel="uac2"'),
+        self.assertLess(html.index('data-media-panel="codec"'),
                         html.index('data-media-panel="i2s_uart"'))
         self.assertLess(html.index('data-media-panel="i2s_uart"'),
                         html.index('data-media-panel="sd"'))

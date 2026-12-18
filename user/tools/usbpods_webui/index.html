@@ -610,6 +610,101 @@
     .route-seg button { flex-direction: row; align-items: baseline; justify-content: flex-start; gap: 7px; min-height: 40px; }
     .media-toolbar .btn, .media-filebar-actions .btn { flex: 1 1 auto; }
   }
+  /* sticky top bar + compact media layout */
+  .appbar { position: sticky; top: 0; z-index: 40; background: var(--surface); box-shadow: 0 1px 0 var(--line); }
+  [data-pro-panel="media"] { gap: 10px; }
+  .route-panel { padding: 11px 13px; border-radius: 12px; }
+  .route-top { margin-bottom: 8px; gap: 8px; }
+  .route-eyebrow { font-size: 8px; }
+  .route-heading h2 { margin-top: 2px; font-size: 15px; }
+  .route-heading h2 .en { margin-left: 5px; font-size: 9px; }
+  .route-status { padding: 3px 8px; font-size: 9.5px; }
+  .route-board { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 9px; align-items: stretch; }
+  .route-side { padding: 9px 10px; gap: 6px; border-radius: 9px; }
+  .route-side-label { font-size: 10px; gap: 5px; }
+  .route-side-label small { font-size: 8px; }
+  .route-dot { width: 6px; height: 6px; }
+  .route-seg { gap: 5px; }
+  .route-seg button { min-height: 42px; padding: 6px 7px; border-radius: 7px; gap: 1px; }
+  .route-seg button b { font-size: 10.5px; }
+  .route-seg button span { font-size: 8.5px; }
+  .route-format-box { margin-top: 0; padding: 6px 8px; gap: 1px; border-radius: 7px; }
+  .route-format { font-size: 12.5px; gap: 6px; }
+  .route-format .fmt-label { font-size: 9px; }
+  .route-format .fmt-label .en { font-size: 7.5px; }
+  .route-format-sub { font-size: 9.5px; }
+  .route-flow { display: grid; place-items: center; min-width: 16px; color: var(--accent); font-size: 15px; line-height: 1; }
+  .route-note { margin-top: 8px; padding: 5px 8px; gap: 6px; border-radius: 8px; font-size: 9.5px; }
+  .route-note::before { width: 13px; height: 13px; font-size: 8px; }
+  .media-panel { border-radius: 10px; }
+  .media-panel .group-head { padding: 7px 10px; gap: 7px; }
+  .media-title { gap: 7px; }
+  .media-title h2 { font-size: 12px; }
+  .media-title h2 .en { font-size: 8.5px; }
+  .media-badge { width: 25px; height: 25px; font-size: 7.5px; border-radius: 7px; }
+  .media-status { max-width: 46%; font-size: 9.5px; }
+  .media-collapse { min-height: 24px; padding: 2px 8px; font-size: 9.5px; }
+  .media-panel .group-body { padding: 10px; }
+  .media-hint { margin-bottom: 7px; padding: 6px 8px; gap: 1px; border-radius: 7px; font-size: 9.5px; line-height: 1.45; }
+  .media-hint.compact { margin-top: 5px; margin-bottom: 1px; padding: 5px 7px; }
+  .media-listing-note { min-height: 12px; margin: 0 0 2px; font-size: 9.5px; }
+  .media-toolbar { gap: 5px; margin-bottom: 7px; }
+  .media-actions { gap: 5px; margin-top: 7px; }
+  .media-actions .btn { min-height: 28px; padding: 3px 8px; font-size: 9.5px; }
+  .media-actions .btn .en { font-size: 8px; }
+  .media-inline { gap: 6px; margin-top: 6px; }
+  .media-form { gap: 7px; margin-top: 7px; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); }
+  .media-form-uart { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .media-field { gap: 3px; font-size: 9.5px; }
+  .media-field > span .en { font-size: 8px; }
+  .media-field select, .media-input { min-height: 29px; padding: 4px 7px; border-radius: 6px; font-size: 10.5px; }
+  .media-send-row { gap: 5px; }
+  .media-send-row .btn { min-height: 29px; }
+  .media-mini-field { gap: 2px; font-size: 9.5px; }
+  .media-mini-field .en { font-size: 8px; }
+  .media-mini-field .media-input { width: auto !important; }
+  .media-filebar { padding: 7px 8px; gap: 6px; margin-top: 7px; border-radius: 7px; }
+  .media-filebar-actions { gap: 5px; }
+  .media-readouts { gap: 4px; margin-top: 7px; }
+  .media-readout { margin-top: 6px; padding: 5px 7px; border-radius: 6px; font: 9.5px/1.45 var(--mono); }
+  .media-subhead { margin-top: 10px; padding-top: 8px; gap: 6px; font-size: 11px; }
+  .media-subhead .en { font-size: 9px; }
+  .media-subhead-status { font-size: 9.5px; }
+  .sd-list { margin-top: 4px; border-radius: 7px; }
+  .sd-item { padding: 6px 8px; gap: 8px; font-size: 10.5px; }
+  .sd-item .btn.small { min-height: 26px; padding: 2px 7px; font-size: 9px; }
+  .sd-breadcrumb { margin: 0 0 2px; min-height: 22px; font-size: 10px; }
+  .sd-breadcrumb button { padding: 2px 4px; font-size: 10px; }
+  .sd-details { margin-top: 7px; padding: 5px 8px; border-radius: 7px; font-size: 10px; }
+  .media-pre { margin-top: 6px; padding: 7px; border-radius: 6px; font-size: 10px; max-height: 220px; }
+  .codec-panel .group-body { padding: 9px 10px; }
+  .codec-stack { gap: 8px; }
+  .codec-panel #codec-panels .group { border-radius: 8px; }
+  .codec-panel #codec-panels .group-head { padding: 6px 9px; }
+  .codec-panel #codec-panels .group-head h2 { font-size: 11.5px; }
+  .codec-panel #codec-panels .group-head h2 .en { font-size: 8.5px; }
+  .codec-panel #codec-panels .group-body { padding: 6px 9px; }
+  .codec-panel .codec-row { grid-template-columns: 58px minmax(0, 1fr) 30px; gap: 8px; min-height: 27px; padding: 3px 0; font-size: 10px; }
+  .codec-panel .codec-row .name { font-size: 10.5px; }
+  .codec-panel .codec-row .desc { font-size: 9px; }
+  .codec-panel .config-field { padding: 6px 9px; }
+  .codec-panel .config-field .fl { margin-bottom: 3px; font-size: 9.5px; }
+  .codec-panel .config-field .fl .en { font-size: 8.5px; }
+  .codec-panel .seg button { min-height: 26px; font-size: 9.5px; }
+  .codec-panel .auto-host { margin-top: 4px; font-size: 9.5px; }
+  .codec-panel .auto-host .en { font-size: 8.5px; }
+  .codec-panel .kv { min-height: 27px; padding: 3px 9px; gap: 8px; font-size: 10px; }
+  .codec-panel .kv .k .en { font-size: 8.5px; }
+  .codec-panel .kv .v { font-size: 10px; }
+  .codec-panel .group .hint { margin-top: 4px; font-size: 9px; line-height: 1.4; }
+  @media (max-width: 720px) {
+    .route-board { grid-template-columns: 1fr; }
+    .route-flow { display: none; }
+  }
+  @media (max-width: 520px) {
+    .media-form, .media-form-uart { grid-template-columns: 1fr; }
+    .media-field-grow { grid-column: auto; }
+  }
 </style>
 </head>
 <body data-view="simple">
@@ -772,7 +867,7 @@
               <div class="route-format-sub" id="route-input-meta">等待音源 / Waiting</div>
             </div>
           </div>
-          <div class="route-flow" aria-hidden="true">↓</div>
+          <div class="route-flow" aria-hidden="true">→</div>
           <div class="route-side">
             <div class="route-side-label"><span class="route-dot out"></span>输出 <small>OUTPUT · 二选一</small></div>
             <div class="route-seg" role="group" aria-label="输出选择 / Output selection">
@@ -799,24 +894,6 @@
         </div>
         <div class="group-body" data-media-panel-body="codec">
           <div id="codec-panels"></div>
-        </div>
-      </section>
-
-      <section class="group media-panel" data-media-panel="uac2">
-        <div class="group-head">
-          <div class="media-title">
-            <span class="media-badge">USB</span>
-            <div><h2>UAC2 输入 <span class="en">USB UAC2 input</span></h2></div>
-          </div>
-          <span class="media-status" id="uac2-status">--</span>
-          <button class="btn small media-collapse" type="button" data-media-collapse="uac2" aria-expanded="true">▾ 收起 <span class="en">Collapse</span></button>
-        </div>
-        <div class="group-body" data-media-panel-body="uac2">
-          <div class="media-hint"><span class="zh">UAC2 输入格式由主机协商（显示当前 rate/bit）；输出只降采样，不升采样。</span><span class="en">Host-negotiated format (display only). Outputs downsample only.</span></div>
-          <div id="uac2-format-state" class="media-readout">--</div>
-          <div class="media-actions">
-            <button class="btn small primary" type="button" data-media-action="route-src" data-src="usb">选择为输入 <span class="en">Use as input</span></button>
-          </div>
         </div>
       </section>
 
@@ -1079,7 +1156,7 @@
   let lastSdReadSig = "";
   let mediaControlsInit = false;
   const MEDIA_COLLAPSE_KEY = "usbpods.media.collapsed.v1";
-  const MEDIA_PANELS = ["codec", "uac2", "sd", "i2s_uart", "wired"];
+  const MEDIA_PANELS = ["codec", "i2s_uart", "sd", "wired"];
 
   let view = "simple";
   try { view = localStorage.getItem("usbpods.view") || "simple"; } catch (e) {}
@@ -1979,18 +2056,7 @@
 
     const output = groupHtml("发射与主机", "Transmit & host", txHtml + hostHtml);
 
-    const manage = groupHtml("设备管理", "Device management",
-      `<div class="group-body">
-        <div class="manage-grid">
-          <button class="btn small primary" type="button" data-device-action="connect">连接 <span class="en">Connect</span></button>
-          <button class="btn small bad" type="button" data-device-action="disconnect">断开 <span class="en">Disconnect</span></button>
-          <button class="btn small" type="button" data-device-action="rename">改名 <span class="en">Rename</span></button>
-          <button class="btn small bad" type="button" data-device-action="forget">忘记 <span class="en">Forget</span></button>
-          <button class="btn small wide" type="button" data-device-action="scan">扫描新耳机 <span class="en">Scan for headphones</span></button>
-        </div>
-      </div>`);
-
-    el("codec-panels").innerHTML = `<div class="codec-stack">${left}${active}${output}${manage}</div>`;
+    el("codec-panels").innerHTML = `<div class="codec-stack">${left}${active}${output}</div>`;
   }
 
   // ---------------------------------------------------------------- media
@@ -2125,18 +2191,15 @@
       el("route-note").textContent = note;
     }
 
-    // UAC2 input card (host-negotiated, display only)
+    // UAC2 summary is folded into route-input-fmt / route-input-meta.
     const usbRate = Number(metrics.usb_rate) || 0;
     const usbBits = Number(metrics.usb_bits) || 0;
-    if (el("uac2-status")) {
-      el("uac2-status").textContent = `${src === "usb" ? (r.active ? "streaming" : "已选择") : "未选择"} · ${mediaFmt(usbRate, usbBits)}`;
-    }
-    if (el("uac2-format-state")) {
-      let usbTxt = `主机协商格式（只读）：${mediaFmt(usbRate, usbBits)}`;
+    if (src === "usb" && el("route-input-meta")) {
+      let meta = `UAC2 · 主机协商 ${mediaFmt(usbRate, usbBits)} · ${r.active ? "streaming" : "空闲"}`;
       if (Number(r.usb_out) > 0 || Number(r.usb_drop) > 0 || Number(r.usb_ur) > 0 || Number(r.usb_err) > 0) {
-        usbTxt += ` · USB→有线 out=${r.usb_out || 0} drop=${r.usb_drop || 0} ur=${r.usb_ur || 0} err=${r.usb_err || 0}`;
+        meta += ` · 有线 out=${r.usb_out || 0} drop=${r.usb_drop || 0} ur=${r.usb_ur || 0} err=${r.usb_err || 0}`;
       }
-      el("uac2-format-state").textContent = usbTxt;
+      el("route-input-meta").textContent = meta;
     }
 
     // Bluetooth codec panel header summary (moved into Media tab)
