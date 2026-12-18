@@ -244,3 +244,12 @@ idf.py -p /dev/serial/by-id/usb-Espressif_USB_JTAG_serial_debug_unit_*-if00 flas
 - 最新固件已通过 FUSB 烧录；媒体 WebUI 已在本机 `http://127.0.0.1:8765/` 启动（使用 media 仓库版本）
 - 旧 usbpods 仓库的 WebUI 进程占用产品串口，已停止并替换为 media 版本
 - 构建结果：最新 `build/usbpods_s31.bin` 约 2.1 MB，具体以 `idf.py size` 为准；主机侧 15 项单测通过
+
+
+## 11. 采样率与输出策略决定（2026-12-18）
+
+- 有线输出 I2S1：最高 192k/24-bit（当前固件/WebUI 已放开 88.2/176.4/192k 选项，待外部 DAC 实测）
+- 蓝牙输出：最高 96k/24-bit（LDAC/LHDC）；SBC/AAC/AAC-ELD 走 48k/16-bit
+- 外部 I2S0 输入：通过 UART1 与外部设备通信协调采样率/格式，最高 192k/24-bit
+- SD 卡本地播放：源文件采样率不可改，只能向下重采样适配输出上限，不做向上采样
+- 本地格式计划：AAC（ADTS `.aac` 已实现；`.m4a` 后续）、WAV、MP3、FLAC（24/192 FLAC 仅走有线输出）

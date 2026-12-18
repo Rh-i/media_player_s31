@@ -31,8 +31,8 @@
 ## 开发板引脚（开发板默认，Kconfig 可改）
 
 - SDMMC slot0 4-bit：D0=IO20, D1=IO21, D2=IO22, D3=IO23, CLK=IO24, CMD=IO25；片上 LDO1 1.8 V；板上 3.3 V 供电
-- I2S0 输入（RX）：BCLK=IO48, WS=IO49, DIN=IO50（默认 slave，可配 master，最高 96k/24）
-- I2S1 输出（TX，到外部 DAC/耳放）：BCLK=IO42, WS=IO46, DOUT=IO56（master）
+- I2S0 输入（RX）：BCLK=IO48, WS=IO49, DIN=IO50（默认 slave，可配 master，最高 192k/24，可通过 UART1 协调外部源采样率）
+- I2S1 输出（TX，到外部 DAC/耳放）：BCLK=IO42, WS=IO46, DOUT=IO56（master，最高 192k/24）
 - UART1（外部控制/状态）：TX=IO51, RX=IO52
 - 旋钮编码器：当前禁用（Kconfig 引脚为 -1）；最终副机走 TCA9555 P05–P07，操作通过 WebUI/控制台
 - WS2812：IO19（单颗）；BOOT：IO61；FUSB/HUSB 见开发板说明

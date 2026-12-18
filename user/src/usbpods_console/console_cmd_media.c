@@ -93,7 +93,7 @@ static bool parse_u32_arg(const char *text, uint32_t *out)
         return false;
     }
     v = strtoul(text, &end, 10);
-    if (end == text || *end != '\0' || v < 8000UL || v > 96000UL) {
+    if (end == text || *end != '\0' || v < 8000UL || v > 192000UL) {
         return false;
     }
     *out = (uint32_t)v;

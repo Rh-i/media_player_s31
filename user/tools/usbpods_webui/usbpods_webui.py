@@ -579,7 +579,7 @@ class App:
             self.sd["list_at"] = time.time()
             path = self._parse_sd_path(text)
             if path:
-                self.sd["path"] = path
+                self.sd["path"] = self._normalize_sd_path(path)
 
     def _parse_sd_cat(self, text: str) -> None:
         m = re.match(r"^offset=(\d+)\s+n=(\d+)\s+size=(-?\d+)\s+path=(.*)$", text)
@@ -1480,7 +1480,7 @@ class App:
                 self._refresh_media_later(0.3)
                 return True, "正在卸载 SD 卡 / Unmounting SD"
             if act == "sd_ls":
-                path = self._clean_path(body.get("path", "/sdcard")) or "/sdcard"
+                path = self._normalize_sd_path(body.get("path", "/sdcard"))
                 with self.lock:
                     self.sd["path"] = path
                     self.sd["entries"] = []
@@ -1491,9 +1491,10 @@ class App:
                 self._refresh_media_later(0.3)
                 return True, f"读取目录 {path}"
             if act == "sd_read":
-                path = self._clean_path(body.get("path", ""))
-                if not path:
-                    return False, "文件路径不能为空"
+                raw_path = self._clean_path(body.get("path", ""))
+                if not raw_path:
+                    return False, "请先选择或输入文件路径"
+                path = self._normalize_sd_path(raw_path)
                 offset = max(0, _as_int(body.get("offset"), 0))
                 length = max(1, min(256, _as_int(body.get("length"), 256)))
                 with self.lock:
@@ -1507,9 +1508,10 @@ class App:
                 self._send(f'sd cat "{path}" {offset} {length}')
                 return True, f"读取 {path} @ {offset} ({length} B)"
             if act == "aac_play":
-                path = self._clean_path(body.get("path", ""))
-                if not path:
-                    return False, "文件路径不能为空"
+                raw_path = self._clean_path(body.get("path", ""))
+                if not raw_path:
+                    return False, "请先选择或输入 AAC 文件路径"
+                path = self._normalize_sd_path(raw_path)
                 self._send(f"aac play {path}")
                 self._refresh_media_later(0.6)
                 return True, f"播放 {path}"
@@ -1521,7 +1523,7 @@ class App:
                 rate = _as_int(body.get("rate"), 48000)
                 bits = _as_int(body.get("bits"), 16)
                 role = str(body.get("role", "slave")).lower()
-                if rate not in (8000, 16000, 32000, 44100, 48000, 88200, 96000):
+                if rate not in (8000, 16000, 32000, 44100, 48000, 88200, 96000, 176400, 192000):
                     return False, "I2S 输入采样率无效"
                 if bits not in (16, 24):
                     return False, "I2S 输入位深必须是 16 或 24"
@@ -1541,7 +1543,7 @@ class App:
             if act == "i2s_out_start":
                 rate = _as_int(body.get("rate"), 48000)
                 bits = _as_int(body.get("bits"), 16)
-                if rate not in (8000, 16000, 32000, 44100, 48000, 88200, 96000):
+                if rate not in (8000, 16000, 32000, 44100, 48000, 88200, 96000, 176400, 192000):
                     return False, "I2S 输出采样率无效"
                 if bits not in (16, 24):
                     return False, "I2S 输出位深必须是 16 或 24"
@@ -1608,6 +1610,24 @@ class App:
         if len(text) > 120:
             text = text[:120]
         return text
+
+    @classmethod
+    def _normalize_sd_path(cls, value) -> str:
+        text = cls._clean_path(value) or "/sdcard"
+        if not text.startswith("/"):
+            text = "/sdcard/" + text
+        parts: list[str] = []
+        for part in text.split("/"):
+            if part in ("", "."):
+                continue
+            if part == "..":
+                if len(parts) > 1:
+                    parts.pop()
+            else:
+                parts.append(part)
+        if not parts or parts[0] != "sdcard":
+            return "/sdcard"
+        return "/" + "/".join(parts)
 
     @staticmethod
     def _clean_name(value) -> str:

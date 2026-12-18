@@ -441,6 +441,15 @@
   .media-input { min-height: 32px; padding: 5px 8px; border: 1px solid var(--line); background: var(--surface-2); color: var(--text); border-radius: 6px; font-family: var(--mono); font-size: 11px; min-width: 0; }
   .media-pre { white-space: pre-wrap; word-break: break-all; font-family: var(--mono); font-size: 11px; line-height: 1.5; background: var(--surface-2); border: 1px solid var(--line); padding: 10px; border-radius: 6px; max-height: 300px; overflow: auto; margin-top: 8px; }
   .media-split { align-items: start; }
+  .sd-breadcrumb { display: flex; align-items: center; gap: 2px; flex-wrap: wrap; font-family: var(--mono); font-size: 11px; margin: 8px 0; min-height: 28px; }
+  .sd-breadcrumb button { border: 0; background: transparent; color: var(--accent); padding: 3px 5px; cursor: pointer; border-radius: 4px; font-family: var(--mono); font-size: 11px; }
+  .sd-breadcrumb button:hover { background: var(--surface-3); }
+  .sd-breadcrumb .sep { color: var(--muted-2); }
+  .sd-item[data-media-action] { cursor: pointer; }
+  .sd-item[data-media-action]:hover { background: var(--surface-3); }
+  .sd-parent .name { color: var(--accent); }
+  .sd-details { margin-top: 8px; color: var(--muted); font-size: 11px; }
+  .sd-details summary { cursor: pointer; user-select: none; }
 </style>
 </head>
 <body data-view="simple">
@@ -596,20 +605,23 @@
                 <button class="btn small" type="button" data-media-action="sd-umount">卸载 <span class="en">Unmount</span></button>
                 <button class="btn small" type="button" data-media-action="sd-refresh">刷新状态 <span class="en">Refresh</span></button>
               </div>
-              <div class="media-inline">
-                <input class="media-input" id="sd-path-input" value="/sdcard" style="flex:1 1 200px" placeholder="/sdcard/...">
-                <button class="btn small" type="button" data-media-action="sd-open">打开 <span class="en">Open</span></button>
-                <button class="btn small" type="button" data-media-action="sd-up">上一级 <span class="en">Up</span></button>
-              </div>
+              <div class="sd-breadcrumb" id="sd-breadcrumb"></div>
               <div id="sd-listing-note" class="hint"></div>
               <div id="sd-entries" class="sd-list"></div>
               <div class="media-inline">
-                <label>偏移 <input class="media-input" id="sd-read-offset" type="number" min="0" value="0" style="width:88px"></label>
-                <label>长度 <input class="media-input" id="sd-read-length" type="number" min="1" max="256" value="256" style="width:76px"></label>
-                <button class="btn small" type="button" data-media-action="sd-read">读取文件 <span class="en">Read file</span></button>
+                <label>选中文件 <input class="media-input" id="sd-path-input" style="flex:1 1 220px" placeholder="点击文件或输入 /sdcard/..."></label>
+                <button class="btn small" type="button" data-media-action="sd-read">读取前 256 B <span class="en">Read file</span></button>
                 <button class="btn small" type="button" data-media-action="aac-play">播放 AAC <span class="en">Play AAC</span></button>
                 <button class="btn small" type="button" data-media-action="aac-stop">停止 <span class="en">Stop</span></button>
               </div>
+              <details class="sd-details">
+                <summary>分段读取 / Read a range</summary>
+                <div class="media-inline">
+                  <label>偏移 <input class="media-input" id="sd-read-offset" type="number" min="0" value="0" style="width:88px"></label>
+                  <label>长度 <input class="media-input" id="sd-read-length" type="number" min="1" max="256" value="256" style="width:76px"></label>
+                  <button class="btn small" type="button" data-media-action="sd-read-range">读取指定范围 <span class="en">Read range</span></button>
+                </div>
+              </details>
               <div id="sd-read-meta" class="dim mono" style="font-size:11px"></div>
               <pre class="media-pre" id="sd-read-preview" hidden></pre>
               <div id="sd-aac-state" class="hint"></div>
@@ -620,10 +632,10 @@
           <div class="group">
             <div class="group-head"><h2>外部 I2S 输入 <span class="en">External I2S input</span></h2><span class="spacer"></span><span class="dim mono" id="i2s-in-status" style="font-size:11px">--</span></div>
             <div class="group-body">
-              <div class="hint"><span class="zh">I2S0 RX · BCLK=GPIO48 / WS=GPIO49 / DIN=GPIO50（可选 slave/master）</span><span class="en">I2S0 RX · BCLK=GPIO48 / WS=GPIO49 / DIN=GPIO50</span></div>
+              <div class="hint"><span class="zh">I2S0 RX · BCLK=GPIO48 / WS=GPIO49 / DIN=GPIO50（可选 slave/master，最高 192k/24）</span><span class="en">I2S0 RX · BCLK=GPIO48 / WS=GPIO49 / DIN=GPIO50</span></div>
               <div class="media-inline">
                 <label>角色 <select class="media-input" id="i2s-in-role"><option value="slave">slave</option><option value="master">master</option></select></label>
-                <label>采样率 <select class="media-input" id="i2s-in-rate"><option value="48000">48 kHz</option><option value="44100">44.1 kHz</option><option value="96000">96 kHz</option><option value="32000">32 kHz</option><option value="16000">16 kHz</option><option value="8000">8 kHz</option></select></label>
+                <label>采样率 <select class="media-input" id="i2s-in-rate"><option value="48000">48 kHz</option><option value="44100">44.1 kHz</option><option value="96000">96 kHz</option><option value="88200">88.2 kHz</option><option value="176400">176.4 kHz</option><option value="192000">192 kHz</option><option value="32000">32 kHz</option><option value="16000">16 kHz</option><option value="8000">8 kHz</option></select></label>
                 <label>位深 <select class="media-input" id="i2s-in-bits"><option value="16">16</option><option value="24">24</option></select></label>
               </div>
               <div class="media-actions">
@@ -637,9 +649,9 @@
           <div class="group">
             <div class="group-head"><h2>有线 I2S 输出 <span class="en">Wired I2S output</span></h2><span class="spacer"></span><span class="dim mono" id="i2s-out-status" style="font-size:11px">--</span></div>
             <div class="group-body">
-              <div class="hint"><span class="zh">I2S1 TX · BCLK=GPIO42 / WS=GPIO46 / DOUT=GPIO56（master）</span><span class="en">I2S1 TX · BCLK=GPIO42 / WS=GPIO46 / DOUT=GPIO56</span></div>
+              <div class="hint"><span class="zh">I2S1 TX · BCLK=GPIO42 / WS=GPIO46 / DOUT=GPIO56（master，最高 192k/24）</span><span class="en">I2S1 TX · BCLK=GPIO42 / WS=GPIO46 / DOUT=GPIO56</span></div>
               <div class="media-inline">
-                <label>采样率 <select class="media-input" id="i2s-out-rate"><option value="48000">48 kHz</option><option value="44100">44.1 kHz</option><option value="96000">96 kHz</option><option value="32000">32 kHz</option><option value="16000">16 kHz</option><option value="8000">8 kHz</option></select></label>
+                <label>采样率 <select class="media-input" id="i2s-out-rate"><option value="48000">48 kHz</option><option value="44100">44.1 kHz</option><option value="96000">96 kHz</option><option value="88200">88.2 kHz</option><option value="176400">176.4 kHz</option><option value="192000">192 kHz</option><option value="32000">32 kHz</option><option value="16000">16 kHz</option><option value="8000">8 kHz</option></select></label>
                 <label>位深 <select class="media-input" id="i2s-out-bits"><option value="16">16</option><option value="24">24</option></select></label>
                 <label>音量 <input class="media-input" id="i2s-out-vol" type="number" min="0" max="100" value="100" style="width:70px"></label>
               </div>
@@ -1721,24 +1733,40 @@
         : `未挂载${sdst.err && sdst.err !== "none" ? " · " + sdst.err : ""}`;
     }
     const path = sd.path || "/sdcard";
-    const pathInput = el("sd-path-input");
-    if (pathInput && document.activeElement !== pathInput) pathInput.value = path;
-    const entries = sd.entries || [];
-    const entriesSig = JSON.stringify([path, entries.map((e) => [e.type, e.size, e.path])]);
+    const crumb = el("sd-breadcrumb");
+    if (crumb) {
+      const segs = path.split("/").filter(Boolean);
+      let acc = "";
+      crumb.innerHTML = segs.map((seg, i) => {
+        acc += "/" + seg;
+        const label = i === 0 ? "SD 卡" : seg;
+        const sep = i < segs.length - 1 ? '<span class="sep">/</span>' : "";
+        return `<button type="button" data-media-action="sd-goto" data-path="${esc(acc)}">${esc(label)}</button>${sep}`;
+      }).join("") || `<button type="button" data-media-action="sd-goto" data-path="/sdcard">SD 卡</button>`;
+    }
+    const entries = (sd.entries || []).slice().sort((a, b) => {
+      if (a.type !== b.type) return a.type === "D" ? -1 : 1;
+      return String(a.path).localeCompare(String(b.path));
+    });
+    const entriesSig = JSON.stringify([path, mounted, sd.listing, entries.map((e) => [e.type, e.size, e.path])]);
     if (entriesSig !== lastMediaEntriesSig && el("sd-entries")) {
       lastMediaEntriesSig = entriesSig;
+      const parentRow = path !== "/sdcard"
+        ? `<div class="sd-item sd-parent" data-media-action="sd-up"><span class="name">.. 上一级 / Parent</span><span class="dim mono">${esc(mediaParentPath(path))}</span><span></span></div>`
+        : "";
       if (!entries.length) {
-        el("sd-entries").innerHTML = `<div class="hint" style="padding:10px"><span class="zh">${sd.listing ? "正在读取目录…" : (mounted ? "目录为空" : "请先挂载 SD 卡")}</span><span class="en">${sd.listing ? "Loading directory…" : (mounted ? "Empty directory" : "Mount the SD card first")}</span></div>`;
+        el("sd-entries").innerHTML = parentRow + `<div class="hint" style="padding:10px"><span class="zh">${sd.listing ? "正在读取目录…" : (mounted ? "目录为空" : "请先挂载 SD 卡")}</span><span class="en">${sd.listing ? "Loading directory…" : (mounted ? "Empty directory" : "Mount the SD card first")}</span></div>`;
       } else {
-        el("sd-entries").innerHTML = entries.map((e) => {
+        el("sd-entries").innerHTML = parentRow + entries.map((e) => {
           const name = e.path.split("/").pop() || e.path;
           const isDir = e.type === "D";
-          const actions = isDir
-            ? `<button class="btn small" type="button" data-media-action="sd-dir" data-path="${esc(e.path)}">打开 <span class="en">Open</span></button>`
-            : `<button class="btn small" type="button" data-media-action="sd-select" data-path="${esc(e.path)}">选择 <span class="en">Select</span></button>` +
-              `<button class="btn small" type="button" data-media-action="sd-read-path" data-path="${esc(e.path)}">读取 <span class="en">Read</span></button>` +
-              (/\.aac$/i.test(e.path) ? `<button class="btn small" type="button" data-media-action="aac-play-path" data-path="${esc(e.path)}">播放 <span class="en">Play</span></button>` : "");
-          return `<div class="sd-item"><span class="name" title="${esc(e.path)}">${isDir ? "DIR " : "FILE "}${esc(name)}</span><span class="dim mono">${isDir ? "dir" : bytes(e.size)}</span><span class="row-actions">${actions}</span></div>`;
+          if (isDir) {
+            return `<div class="sd-item" data-media-action="sd-dir" data-path="${esc(e.path)}"><span class="name" title="${esc(e.path)}">[DIR] ${esc(name)}</span><span class="dim mono">文件夹</span><span class="dim mono">进入 ›</span></div>`;
+          }
+          const playBtn = /\.aac$/i.test(e.path)
+            ? `<button class="btn small" type="button" data-media-action="aac-play-path" data-path="${esc(e.path)}">播放 <span class="en">Play</span></button>`
+            : "";
+          return `<div class="sd-item" data-media-action="sd-file-read" data-path="${esc(e.path)}"><span class="name" title="${esc(e.path)}">${esc(name)}</span><span class="dim mono">${bytes(e.size)}</span><span class="row-actions"><button class="btn small" type="button" data-media-action="sd-read-path" data-path="${esc(e.path)}">读取 <span class="en">Read</span></button>${playBtn}</span></div>`;
         }).join("");
       }
     }
@@ -1831,7 +1859,8 @@
     const pathInput = el("sd-path-input");
     const inputPath = pathInput ? pathInput.value.trim() : "/sdcard";
     if (act === "sd-refresh") {
-      api("media_refresh");
+      const cur = (state && state.sd && state.sd.path) || "/sdcard";
+      api("sd_ls", { path: cur });
       return;
     }
     if (act === "sd-mount") {
@@ -1842,30 +1871,24 @@
       api("sd_umount");
       return;
     }
-    if (act === "sd-ls") {
-      api("sd_ls", { path: inputPath || "/sdcard" });
-      return;
-    }
-    if (act === "sd-open") {
-      api("sd_ls", { path: inputPath || "/sdcard" });
+    if (act === "sd-ls" || act === "sd-open" || act === "sd-goto") {
+      api("sd_ls", { path: path || inputPath || "/sdcard" });
       return;
     }
     if (act === "sd-up") {
-      const parent = mediaParentPath(inputPath || "/sdcard");
-      if (pathInput) pathInput.value = parent;
-      api("sd_ls", { path: parent });
+      const cur = (state && state.sd && state.sd.path) || "/sdcard";
+      api("sd_ls", { path: mediaParentPath(cur) });
       return;
     }
     if (act === "sd-dir") {
-      if (pathInput) pathInput.value = path;
       api("sd_ls", { path });
       return;
     }
-    if (act === "sd-select") {
-      if (pathInput) pathInput.value = path;
-      return;
-    }
-    if (act === "sd-read") {
+    if (act === "sd-read-range") {
+      if (!inputPath) {
+        toast("请先选择文件 / Select a file first", false);
+        return;
+      }
       api("sd_read", {
         path: inputPath,
         offset: Number(el("sd-read-offset").value) || 0,
@@ -1873,12 +1896,24 @@
       });
       return;
     }
-    if (act === "sd-read-path") {
+    if (act === "sd-read") {
+      if (!inputPath) {
+        toast("请先选择文件 / Select a file first", false);
+        return;
+      }
+      api("sd_read", { path: inputPath, offset: 0, length: 256 });
+      return;
+    }
+    if (act === "sd-file-read" || act === "sd-read-path") {
       if (pathInput) pathInput.value = path;
       api("sd_read", { path, offset: 0, length: 256 });
       return;
     }
     if (act === "aac-play") {
+      if (!inputPath) {
+        toast("请先选择 AAC 文件 / Select an AAC file first", false);
+        return;
+      }
       api("aac_play", { path: inputPath });
       return;
     }

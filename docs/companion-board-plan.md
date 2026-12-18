@@ -37,7 +37,7 @@ ESP32-S31-WROOM-3 / WT0132S31-S1
 | 负载保持 | GPIO7 = PWR_HOLD，直接控负载开关/PMIC 使能，不放到扩展器 |
 | 拨轮 | A/B/S 接 TCA9555 P05/P06/P07，通过 INT 读取；若快速旋转丢步，备用安全 GPIO 仅剩 GPIO5（42 已分配给 I2S1 BCLK） |
 | 指示灯 | 普通 LED，接 TCA9555 P10；不使用 WS2812（原固件的 GPIO19/37 可释放） |
-| 有线音频输出 | I2S1 TX（BCLK=GPIO42, WS=GPIO46, DOUT=GPIO56），与 I2S0 输入使用独立控制器/时钟 |
+| 有线音频输出 | I2S1 TX（BCLK=GPIO42, WS=GPIO46, DOUT=GPIO56），最高 192k/24；与 I2S0 输入使用独立控制器/时钟 |
 | RTC | 单颗 32.768 kHz 晶振接 GPIO0/1 |
 | 电池检测 | GPIO47 ADC1 输入，电阻分压限制在 ≤3.3 V |
 
@@ -62,11 +62,11 @@ USB 专用脚和 ANT 等非 GPIO）。
 | 37 / 38 / 39 | 空闲（strap） | 37 = JTAG select，38/39 = IDF boot select；保守保持高/勿强拉 |
 | 40 | RGB565 PCLK | LCD IOMUX；启动敏感，复位电平注意 |
 | 41 | NC | 未引出 |
-| 42 | I2S1 BCLK | 有线音频输出 BCLK；GPIO matrix |
+| 42 | I2S1 BCLK | 有线音频输出 BCLK（最高 192k/24）；GPIO matrix |
 | 43 / 44 / 45 | RGB565 DE / HSYNC / VSYNC | LCD IOMUX |
 | 46 | I2S1 WS | 有线音频输出 WS；GPIO matrix |
 | 47 | 电池 ADC | ADC1_CH5，分压 ≤3.3 V |
-| 48 / 49 / 50 | I2S0 BCLK / WS / DIN | 外部音频输入（最高 96k/24）；I2S 无固定 IOMUX，走 GPIO matrix |
+| 48 / 49 / 50 | I2S0 BCLK / WS / DIN | 外部音频输入（最高 192k/24，可通过 UART1 协商）；I2S 无固定 IOMUX，走 GPIO matrix |
 | 51 / 52 | UART1 TX / RX | 外部设备通信；GPIO matrix |
 | 53 / 54 | I2C1 SDA / SCL | MPU6050 + TCA9555，需上拉 |
 | 55 | 屏幕背光 PWM | LEDC |
