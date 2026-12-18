@@ -46,11 +46,11 @@
 | 48 | I2S0 输入 BCLK | 输入/输出（默认从机，可切主机） | `CONFIG_MEDIA_I2S_IN_BCLK_GPIO` | 已配置并启动，无外部音源 |
 | 49 | I2S0 输入 WS | 同上 | `CONFIG_MEDIA_I2S_IN_WS_GPIO` | 同上 |
 | 50 | I2S0 输入 DIN | 输入 | `CONFIG_MEDIA_I2S_IN_DIN_GPIO` | 同上 |
-| 42 | I2S1 输出 BCLK | 输出（主机） | `CONFIG_MEDIA_I2S_OUT_BCLK_GPIO` | 已输出正弦测试音 |
-| 46 | I2S1 输出 WS | 输出 | `CONFIG_MEDIA_I2S_OUT_WS_GPIO` | 同上 |
-| 56 | I2S1 输出 DOUT | 输出到外部 DAC/耳放 | `CONFIG_MEDIA_I2S_OUT_DOUT_GPIO` | 同上 |
 | 51 | UART1 TX | 输出到外部设备 | `CONFIG_MEDIA_UART_EXT_TX_GPIO` | 已初始化，可发送 |
 | 52 | UART1 RX | 输入 | `CONFIG_MEDIA_UART_EXT_RX_GPIO` | 已初始化 |
+| 53 | I2S1 输出 BCLK | 输出（主机） | `CONFIG_MEDIA_I2S_OUT_BCLK_GPIO` | 已输出正弦测试音 |
+| 54 | I2S1 输出 WS | 输出 | `CONFIG_MEDIA_I2S_OUT_WS_GPIO` | 同上 |
+| 55 | I2S1 输出 DOUT | 输出到外部 DAC/耳放 | `CONFIG_MEDIA_I2S_OUT_DOUT_GPIO` | 同上 |
 | -1 | 旋钮编码器 A | 禁用 | `CONFIG_MEDIA_ENC_A_GPIO=-1` | 暂不使用（WebUI 操作） |
 | -1 | 旋钮编码器 B | 禁用 | `CONFIG_MEDIA_ENC_B_GPIO=-1` | 同上 |
 | -1 | 旋钮编码器按键 S | 禁用 | `CONFIG_MEDIA_ENC_S_GPIO=-1` | 同上 |
@@ -70,7 +70,7 @@
 - SD 卡由开发板 3.3 V 供电，SD pad 使用片上 LDO channel 1 输出 1.8 V；开发板没有 CD/WP 引脚。
 - I2S0 默认角色为 **slave**（由外部设备提供 BCLK/WS），也可以运行时切换 master：`i2s in role master|slave`。
 - I2S1 固定为 master，用于有线输出。
-- 引脚已按 `docs/companion-board-plan.md` / `docs/pinout.html` 重分配：SD 20–25、I2S0 输入 48/49/50、I2S1 输出 42/46/56、UART1 51/52；开发板 GPIO46–57 在 U5（未焊接）/DVP 区域，需焊接 U5 或引线
+- 引脚已按 `docs/companion-board-plan.md` / `docs/pinout.html` 重分配：SD 20–25、I2S0 输入 48/49/50、UART1 51/52、I2S1 输出 53/54/55——外部音频/UART 连续集中在 GPIO48–55；开发板 GPIO46–57 在 U5（未焊接）/DVP 区域，需焊接 U5 或引线
 - 规划中剩余安全空闲脚仅 GPIO5；未分配 IO2/3/12/16/17/18 等开发板排针脚；IO58/59 是 UART0 默认控制台脚；IO36–40、IO60/61 涉及 strap
 - 旧 USBPods 板使用的第二个 LED 脚 GPIO37 本板不驱动（`CONFIG_USBPODS_LED_GPIO_ALT=-1`）。
 
@@ -274,3 +274,19 @@ idf.py -p /dev/serial/by-id/usb-Espressif_USB_JTAG_serial_debug_unit_*-if00 flas
 - **M4A/MP4 AAC**：新增 `media_m4a.[ch]` 最小 ISO BMFF 解复用（`moov`/`trak`/`hdlr soun`/`mp4a`/`esds` AudioSpecificConfig，`stsz/stsc/stco/co64` 按 chunk 迭代；拒绝 fragmented/ALAC/加密等）；`aac_decoder_open_raw()` 用 `TT_MP4_RAW` + `aacDecoder_ConfigRaw()`；`media_decoder` 新增 `MEDIA_FMT_M4A` 与 `.m4a` 扩展名，使用 FDK raw 模式按 access unit 解码。`test-audio-aac-256kbps.m4a` 已上板验证播放、蓝牙 tx≈33-34 包/s、drops=0。
 - **WebUI**：顶栏 `.appbar` 改为 sticky 常驻；详细参数合并为「概览 / 诊断 / 媒体」三页，原「编码设置」页（蓝牙编码开关、LDAC/LHDC 参数、主机/发射格式、当前连接）整体移入媒体页的「蓝牙编码与格式」折叠面板，底部「设备管理」组移除；删除独立“蓝牙 A2DP 输出”卡片及 UAC2 独立面板（UAC2 只保留在总控输入选择与格式摘要中）；顶部紧凑“媒体路由”总控为左输入（UAC2/I2S+UART/SD）、右输出（蓝牙 A2DP/有线 I2S），显示输入/输出 kHz/bit、策略告警、降采样/位深转换提示；其余媒体内容按单列纵向排列（蓝牙编码 → I2S+UART → SD → 有线 I2S），其中蓝牙编码面板内部为两栏（左：编码与格式；右：当前连接 + 发射与主机，不改变文字大小），4 个面板（codec/i2s_uart/sd/wired）均有手动收起/展开按钮，默认全展开，折叠状态存 `localStorage["usbpods.media.collapsed.v1"]`；整体压缩内边距、表单/按钮/编码行高度，提高信息密度但不减信息；修复 pro tab 恢复白名单（旧 `codec` 自动落到 `media`）；播放按钮支持 `.m4a`。
 - **验证**：上板验证 SD FLAC 24/96、WAV 16/44、MP3、M4A 44.1 播放；SD→BT 96k→48k 降采样、44.1k→48k 例外、24→16/16→24；SD→有线 96k/24 直通、48k/16 降采样、44.1k 16→24 填充、目标高于输入（192k/24、48k/16）拒绝静音；USB→有线 48k/16 直通、16k/16 降采样、96k/24 目标拒绝；I2S 输入切源/切 sink 状态；主机 20 项单测与 JS 语法检查通过。
+
+
+## 14. AAC-ELD SD 播放断音修复与引脚连续分组（2026-12-18）
+
+- **AAC-ELD 断音定位**：SD 播放（M4A/FLAC 等）以 240 帧整块推 BT 时，480 样本 slot 的提交间隔在 5–11 ms 抖动；AAC-ELD 编码批处理因此偶发只凑到 1–2 个 AU、25 ms 超时提前发包，发生 2AU 包/30–44 ms 包间隔，耳机端表现为断音/锯齿停顿。硬件 ASRC 任务（CPU1 优先级 8）还会抢占 AAC-ELD 编码任务（优先级 6）。
+- **修复**：
+  - SD/I2S 非 USB 路径的 16-bit 重采样改走 CPU0 软件线性重采样（USB ISR 路径仍走硬件 ASRC/线性），消除 ASRC 任务对 CPU1 的抢占；
+  - media_player BT 输出按约 1 ms 源帧切片推送并节拍等待（与 USB PCM 到达节奏一致）；
+  - BT 输出节拍增加约 25 ms 预填提前量（仅蓝牙 sink），吸收 SD 读取/解码抖动；
+  - AAC-ELD 编码批处理超时 25→60 ms，不再因 25 ms 抖动提前发 2AU 包；编码任务优先级 6→8；保持 3 AU/包。
+  - 验证：M4A/96k FLAC 长播统计 p2(AU 包) 由 1–16/100 降到 0/100，`push_drops=0`、`send_fails=0`，文件 30s 完整播完。
+- **引脚分组**：为便于外部接线，外部音频/UART 全部集中在 GPIO48–55：
+  - I2S0 输入 BCLK/WS/DIN = GPIO48/49/50
+  - UART1 TX/RX = GPIO51/52
+  - I2S1 输出 BCLK/WS/DOUT = GPIO53/54/55
+  - 副机规划中释放的 GPIO42/46/56 改分配给 I2C1 SDA/SCL（42/46）与背光 PWM（56），TCA9555 INT 仍为 GPIO57；`Kconfig`/`sdkconfig.defaults`/WebUI 提示/`docs/pinout.html`/`docs/companion-board-plan.md` 已同步更新。

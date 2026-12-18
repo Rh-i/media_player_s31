@@ -463,8 +463,8 @@ static void usb_rs_reset(uint32_t in_rate, uint32_t out_rate)
     }
 }
 
-static void usb_push_s16_resampled(const int16_t *pcm, size_t frames,
-                                   uint32_t usb_rate)
+static void usb_push_s16_resampled_ex(const int16_t *pcm, size_t frames,
+                                      uint32_t usb_rate, bool allow_hw_asrc)
 {
     const uint32_t out_rate = (uint32_t)s_current_sample_rate;
     if (out_rate == 0U || usb_rate == 0U || usb_rate == out_rate)
@@ -478,8 +478,10 @@ static void usb_push_s16_resampled(const int16_t *pcm, size_t frames,
         return;
     }
     /* S31 ASRC 硬件：只支持 8/16/24/32/44.1/48k、16-bit、双声道。
-       44.1/48k 及 16/32k 的组合走硬件；88.2/96k 仍由下方线性插值兜底。 */
-    if (usbpods_asrc_supported(usb_rate, out_rate))
+       仅 USB ISR 路径使用硬件 ASRC（ISR 内不能做软件重采样）；
+       SD/I2S 任务上下文改走下方 CPU0 线性重采样，避免与 AAC-ELD 编码
+       争抢 CPU1（ASRC 任务在 CPU1，AAC-ELD 播放时 CPU1 接近饱和）。 */
+    if (allow_hw_asrc && usbpods_asrc_supported(usb_rate, out_rate))
     {
         if (!s_hw_asrc_active)
         {
@@ -540,6 +542,12 @@ static void usb_push_s16_resampled(const int16_t *pcm, size_t frames,
     {
         audio_slot_push_samples(out, (uint16_t)pos);
     }
+}
+
+static void usb_push_s16_resampled(const int16_t *pcm, size_t frames,
+                                   uint32_t usb_rate)
+{
+    usb_push_s16_resampled_ex(pcm, frames, usb_rate, true);
 }
 
 /* 24-bit codec slot（LDAC/LHDC）遇到 16-bit USB alt：把 S16 左对齐扩展成
@@ -906,7 +914,7 @@ static void usb_push_s24_to_s16_resampled(const uint8_t *pcm, size_t frames, uin
             if (v < -32768) s = -32768;
             conv[k] = s;
         }
-        usb_push_s16_resampled(conv, n, in_rate);
+        usb_push_s16_resampled_ex(conv, n, in_rate, false);
         i += n;
     }
 }
@@ -957,7 +965,7 @@ bool a2dp_source_push_pcm(const void *pcm, size_t frames, uint32_t sample_rate, 
     }
     else
     {
-        usb_push_s16_resampled((const int16_t *)pcm, frames, sample_rate);
+        usb_push_s16_resampled_ex((const int16_t *)pcm, frames, sample_rate, false);
     }
     s_last_usb_pcm_ok_ms = now_ms;
     return true;

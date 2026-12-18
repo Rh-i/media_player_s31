@@ -345,7 +345,7 @@ footer{border-top:1px solid var(--line);margin-top:34px;padding:20px 0 34px;colo
     <div class="card"><span class="tag ok">PASS</span><h3>双烧录路径</h3><p>UART0 58/59 → CH343P；HUSB 专用 40/41 → ROM USB-OTG。两条路径互不占 GPIO，可互为备份。</p></div>
     <div class="card"><span class="tag ok">PASS</span><h3>电源键</h3><p>GPIO6 内部上拉，是 LP 脚可唤醒；GPIO7 作为 PWR_HOLD 控制负载开关，短按休眠、长按关机。</p></div>
     <div class="card"><span class="tag warn">WARN</span><h3>Strap 脚</h3><p>GPIO36（D15）与 GPIO40（PCLK）是 strap 敏感脚；37/38/39/60 是剩余脚，不能当普通安全余量。</p></div>
-    <div class="card"><span class="tag warn">WARN</span><h3>扩展器时序</h3><p>拨轮在 TCA9555 上，1 ms 轮询可行但快速旋转可能丢步；用 INT 读取，GPIO42 已分配给 I2S1 BCLK，备用安全脚仅剩 GPIO5。</p></div>
+    <div class="card"><span class="tag warn">WARN</span><h3>扩展器时序</h3><p>拨轮在 TCA9555 上，1 ms 轮询可行但快速旋转可能丢步；用 INT 读取，备用安全脚仅剩 GPIO5；外部音频/UART 连续集中在 GPIO48–55（I2S0 48–50 / UART1 51–52 / I2S1 53–55）。</p></div>
     <div class="card"><span class="tag info">NOTE</span><h3>HUSB 40/41</h3><p>HUSB 是模块专用 USB_DP/DM，不是 GPIO40/41；GPIO40 是 LCD PCLK，GPIO41 未引出。</p></div>
   </div>
 </section>
@@ -414,21 +414,21 @@ const PINS = [
   {n:39,label:"SPARE",func:"GPIO39 / boot strap",status:"spare",strap:true,note:"空闲；IDF 标 boot select，保守保持高/勿强拉"},
   {n:40,label:"LCD PCLK",func:"LCD_PCLK",status:"assigned",strap:true,note:"RGB565 IOMUX PCLK；启动敏感脚，注意复位电平"},
   {n:41,label:"NC",func:"未引出",status:"reserved",note:"未 bonded，包上不可用"},
-  {n:42,label:"I2S1 BCLK",func:"I2S1 BCLK",status:"assigned",note:"有线音频输出 BCLK；GPIO matrix"},
+  {n:42,label:"I2C SDA",func:"I2C1 SDA",status:"assigned",note:"MPU6050 + TCA9555；需要上拉"},
   {n:43,label:"LCD DE",func:"LCD_H_ENABLE",status:"assigned",note:"RGB565 IOMUX DE"},
   {n:44,label:"LCD HS",func:"LCD_H_SYNC",status:"assigned",note:"RGB565 IOMUX HSYNC"},
   {n:45,label:"LCD VS",func:"LCD_V_SYNC",status:"assigned",note:"RGB565 IOMUX VSYNC"},
-  {n:46,label:"I2S1 WS",func:"I2S1 WS",status:"assigned",note:"有线音频输出 WS；GPIO matrix"},
+  {n:46,label:"I2C SCL",func:"I2C1 SCL",status:"assigned",note:"MPU6050 + TCA9555；需要上拉"},
   {n:47,label:"BAT ADC",func:"ADC1_CH5",status:"assigned",note:"电池电压采样；分压到 ≤3.3V"},
   {n:48,label:"I2S BCLK",func:"I2S0 BCLK",status:"assigned",note:"I2S 外部音频输入；GPIO matrix"},
   {n:49,label:"I2S WS",func:"I2S0 WS",status:"assigned",note:"I2S 外部音频输入；GPIO matrix"},
   {n:50,label:"I2S DIN",func:"I2S0 SD_IN",status:"assigned",note:"I2S 外部音频输入；GPIO matrix"},
   {n:51,label:"UART TX",func:"UART1 TX",status:"assigned",note:"对外设备通信"},
   {n:52,label:"UART RX",func:"UART1 RX",status:"assigned",note:"对外设备通信"},
-  {n:53,label:"I2C SDA",func:"I2C1 SDA",status:"assigned",note:"MPU6050 + TCA9555；需要上拉"},
-  {n:54,label:"I2C SCL",func:"I2C1 SCL",status:"assigned",note:"MPU6050 + TCA9555；需要上拉"},
-  {n:55,label:"BL PWM",func:"LEDC PWM",status:"assigned",note:"屏幕背光 PWM"},
-  {n:56,label:"I2S1 DOUT",func:"I2S1 DOUT",status:"assigned",note:"有线音频输出 DOUT；GPIO matrix"},
+  {n:53,label:"I2S1 BCLK",func:"I2S1 BCLK",status:"assigned",note:"有线音频输出 BCLK；GPIO matrix"},
+  {n:54,label:"I2S1 WS",func:"I2S1 WS",status:"assigned",note:"有线音频输出 WS；GPIO matrix"},
+  {n:55,label:"I2S1 DOUT",func:"I2S1 DOUT",status:"assigned",note:"有线音频输出 DOUT；GPIO matrix"},
+  {n:56,label:"BL PWM",func:"LEDC PWM",status:"assigned",note:"屏幕背光 PWM；GPIO matrix"},
   {n:57,label:"EXP INT",func:"GPIO57",status:"assigned",note:"TCA9555 开漏中断输入"},
   {n:58,label:"UART0 TX",func:"UART0 TXD",status:"assigned",note:"→ CH343P RXD；烧录/日志"},
   {n:59,label:"UART0 RX",func:"UART0 RXD",status:"assigned",note:"← CH343P TXD；烧录/日志"},
@@ -675,14 +675,14 @@ const NETS = [
     ["GPIO50","I2S0_DIN","I2S 输入 · DIN","! GPIO matrix"]
   ]},
   {g:"I2S1 有线音频输出", cls:"audio", rows:[
-    ["GPIO42","I2S1_BCLK","I2S 输出 · BCLK","GPIO matrix"],["GPIO46","I2S1_WS","I2S 输出 · WS","GPIO matrix"],
-    ["GPIO56","I2S1_DOUT","I2S 输出 · DOUT","! GPIO matrix"]
+    ["GPIO53","I2S1_BCLK","I2S 输出 · BCLK","GPIO matrix"],["GPIO54","I2S1_WS","I2S 输出 · WS","GPIO matrix"],
+    ["GPIO55","I2S1_DOUT","I2S 输出 · DOUT","! GPIO matrix"]
   ]},
   {g:"外部 UART1", cls:"touch", rows:[
     ["GPIO51","UART1_TX","外部设备 · RX","3.3V 电平"],["GPIO52","UART1_RX","外部设备 · TX","3.3V 电平"]
   ]},
   {g:"I2C1 / MPU6050 + TCA9555", cls:"audio", rows:[
-    ["GPIO53","I2C1_SDA","MPU + TCA · SDA","! 共用总线/上拉"],["GPIO54","I2C1_SCL","MPU + TCA · SCL","! 共用总线/上拉"],
+    ["GPIO42","I2C1_SDA","MPU + TCA · SDA","! 共用总线/上拉"],["GPIO46","I2C1_SCL","MPU + TCA · SCL","! 共用总线/上拉"],
     ["GPIO57","EXP_INT","TCA9555 · INT","! 开漏中断"]
   ]},
   {g:"USB / 烧录", cls:"usb", rows:[
@@ -765,7 +765,7 @@ function renderCards(idx=activeCard){
   const chip={x:100,y:280,w:420,h:420};
   const cardX=650;
   const gpios=new Set(); rows.forEach(r=>{if(/^GPIO\d+$/.test(r[0])) gpios.add(+r[0].slice(4));});
-  if(card.group==='TCA9555 低速 IO'){[53,54,57].forEach(g=>gpios.add(g));}
+  if(card.group==='TCA9555 低速 IO'){[42,46,57].forEach(g=>gpios.add(g));}
   const dedicatedPins=card.dedicated?new Set([1,28,29,30,31,33,34,62,63,64]):new Set();
   const pos=(s)=>{
     if(s.side==='left'){const y=300+(s.pin-1)*22; return {x:chip.x,y,stubX:60,stubY:y};}
@@ -795,8 +795,8 @@ function renderCards(idx=activeCard){
   });
   if(isTca){
     const step1=[
-      ["GPIO53","M","可矩阵","SDA","TCA9555 · SDA","! I2C 需上拉"],
-      ["GPIO54","M","可矩阵","SCL","TCA9555 · SCL","! I2C 需上拉"],
+      ["GPIO42","M","可矩阵","SDA","TCA9555 · SDA","! I2C 需上拉"],
+      ["GPIO46","M","可矩阵","SCL","TCA9555 · SCL","! I2C 需上拉"],
       ["GPIO57","M","可矩阵","INT","TCA9555 · INT","! 开漏中断"],
       ["3.3V","F","固定","VCC","TCA9555 · VDD","3.3V 供电"],
       ["GND","F","固定","GND","TCA9555 · GND","共地"],

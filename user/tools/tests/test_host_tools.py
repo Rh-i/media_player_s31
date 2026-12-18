@@ -308,6 +308,23 @@ class SourceInvariantTests(unittest.TestCase):
                       "route_set_format", "route stat"):
             self.assertIn(token, py)
 
+    def test_pin_grouping_defaults(self) -> None:
+        cfg = self.read("sdkconfig.defaults.esp32s31")
+        for token in ("CONFIG_MEDIA_I2S_IN_BCLK_GPIO=48",
+                      "CONFIG_MEDIA_I2S_IN_WS_GPIO=49",
+                      "CONFIG_MEDIA_I2S_IN_DIN_GPIO=50",
+                      "CONFIG_MEDIA_UART_EXT_TX_GPIO=51",
+                      "CONFIG_MEDIA_UART_EXT_RX_GPIO=52",
+                      "CONFIG_MEDIA_I2S_OUT_BCLK_GPIO=53",
+                      "CONFIG_MEDIA_I2S_OUT_WS_GPIO=54",
+                      "CONFIG_MEDIA_I2S_OUT_DOUT_GPIO=55"):
+            self.assertIn(token, cfg)
+        self.assertNotIn("CONFIG_MEDIA_I2S_OUT_BCLK_GPIO=42", cfg)
+        self.assertNotIn("CONFIG_MEDIA_I2S_OUT_DOUT_GPIO=56", cfg)
+        html = self.read("user/tools/usbpods_webui/index.html")
+        self.assertIn("BCLK=GPIO53 / WS=GPIO54 / DOUT=GPIO55", html)
+        self.assertIn("I2S0 RX on GPIO48/49/50", html)
+
     def test_lhdc_rollback_boundaries(self) -> None:
         cfg = self.read("sdkconfig.defaults.esp32s31")
         self.assertNotIn("CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL=19456", cfg)

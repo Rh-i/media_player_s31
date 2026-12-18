@@ -286,7 +286,7 @@ static void aaceld_encoder_task(void *arg)
             max_payload = ELD_PKT_MAX;
         }
 
-        while (frames < 3U)
+        while (frames < ELD_MAX_AUS_PER_PACKET)
         {
             codec_fdk_lock();
             if (!atomic_load(&s_eld_active) || handleAAC == NULL ||
@@ -304,7 +304,9 @@ static void aaceld_encoder_task(void *arg)
                     (void)ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(2));
                     break;
                 }
-                if ((btstack_run_loop_get_time_ms() - batch_start) >= 25U)
+                /* 等满 3 AU 再发包；60 ms 超时只用于真正的流中断/极度延迟，
+                   避免正常抖动时发出 2AU 包导致 RTP 时间线出现空隙。 */
+                if ((btstack_run_loop_get_time_ms() - batch_start) >= 60U)
                 {
                     break;
                 }
@@ -676,7 +678,7 @@ void codec_aaceld_on_configuration(const uint8_t *packet)
     atomic_store(&s_eld_active, true);
     const uint8_t eld_core = bt_core_mode_eld_core(bt_core_mode_load());
     TaskHandle_t task = NULL;
-    if (xTaskCreatePinnedToCore(aaceld_encoder_task, "eld_enc", 16384, NULL, 6,
+    if (xTaskCreatePinnedToCore(aaceld_encoder_task, "eld_enc", 16384, NULL, 8,
                                 &task, eld_core) != pdPASS) {
         ULOG_ERR("AAC-ELD: encoder task create failed — aborting setup\n");
         atomic_store(&s_eld_active, false);

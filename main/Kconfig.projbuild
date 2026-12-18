@@ -56,17 +56,17 @@ menu "USBPods S31 Board"
     config MEDIA_I2S_OUT_BCLK_GPIO
         int "I2S1 output BCLK GPIO (wired audio)"
         range 0 61
-        default 42
+        default 53
 
     config MEDIA_I2S_OUT_WS_GPIO
         int "I2S1 output WS GPIO (wired audio)"
         range 0 61
-        default 46
+        default 54
 
     config MEDIA_I2S_OUT_DOUT_GPIO
         int "I2S1 output DOUT GPIO (wired audio)"
         range 0 61
-        default 56
+        default 55
 
     config MEDIA_UART_EXT_TX_GPIO
         int "UART1 external TX GPIO"

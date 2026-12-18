@@ -25,10 +25,10 @@
 - WS2812 IO19；BOOT IO61；SDMMC slot0 IO20–25（4-bit），片上 LDO channel 1 1.8 V
 - 本阶段使用的扩展引脚（Kconfig 可改）：
   - I2S0 RX：BCLK IO48 / WS IO49 / DIN IO50（默认 slave，可由控制台/配置改 master）
-  - I2S1 TX：BCLK IO42 / WS IO46 / DOUT IO56（master）
+  - I2S1 TX：BCLK IO53 / WS IO54 / DOUT IO55（master）
   - UART1：TX IO51 / RX IO52（默认 115200 8N1）
   - 编码器：当前禁用（Kconfig 引脚 -1）；最终副机走 TCA9555 P05–P07
-  - 以上已与 `docs/pinout.html` / `docs/companion-board-plan.md` 对齐；开发板 GPIO46–57 在 U5（未焊接）/DVP FPC 区域
+  - 分组：I2S0 输入 48/49/50 + UART1 51/52 + I2S1 输出 53/54/55，全部连续位于 GPIO48–55；以上已与 `docs/pinout.html` / `docs/companion-board-plan.md` 对齐；开发板 GPIO46–57 在 U5（未焊接）/DVP FPC 区域
 
 ## 已完成的里程碑
 

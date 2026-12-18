@@ -57,6 +57,7 @@ static media_player_stats_t s_stats;
 typedef struct {
     bool     started;
     int64_t  start_us;
+    int64_t  lead_us;      /* 提前量：BT 输出预填 slot 缓冲，吸收解码/SD I/O 抖动 */
     uint64_t elapsed_us;
     uint64_t frac;
 } media_pace_t;
@@ -87,12 +88,21 @@ static void media_pace(media_pace_t *p, size_t frames, uint32_t rate)
     const uint64_t num = (uint64_t)frames * 1000000ULL + p->frac;
     p->elapsed_us += num / rate;
     p->frac = num % rate;
-    const int64_t deadline = p->start_us + (int64_t)p->elapsed_us;
+    const int64_t deadline = p->start_us + (int64_t)p->elapsed_us - p->lead_us;
     const int64_t now = esp_timer_get_time();
     int64_t remain = deadline - now;
     if (remain >= 1000) {
         vTaskDelay(pdMS_TO_TICKS((uint32_t)(remain / 1000)));
     }
+}
+
+static void media_pace_set_lead(media_pace_t *p, int64_t lead_us)
+{
+    if (p == NULL || p->lead_us == lead_us) {
+        return;
+    }
+    memset(p, 0, sizeof(*p));
+    p->lead_us = lead_us;
 }
 
 static void stats_update(bool active, bool playing, bool i2s_running)
@@ -251,6 +261,7 @@ static void media_player_play_path(const char *path)
     pcm_resampler_reset(&wired_rs);
     media_pace_t pace;
     memset(&pace, 0, sizeof(pace));
+    media_pace_set_lead(&pace, 25000); /* BT slot 预填约 25 ms */
 
     while (!atomic_load(&s_stop_req)) {
         const uint32_t gen_start = audio_route_generation();
@@ -285,6 +296,7 @@ static void media_player_play_path(const char *path)
         const audio_route_sink_t sink = audio_route_sink();
 
         if (sink == AUDIO_ROUTE_SINK_BT) {
+            media_pace_set_lead(&pace, 25000);
             if (i2s_started) {
                 i2s_out_stop();
                 i2s_started = false;
@@ -296,13 +308,36 @@ static void media_player_play_path(const char *path)
             } else {
                 media_pcm_s32_to_s16(pcm_s32, (int16_t *)(void *)out_buf, frames);
             }
-            const bool bt_ok = audio_route_bt_push_pcm(out_buf, frames, info.sample_rate, src_bits);
-            media_pace(&pace, frames, info.sample_rate);
+            /* 以约 1 ms 的源帧切片推给 BT，并按切片节拍等待。
+               整块 240 帧（5.4 ms @44.1k）一次推送会让 480 样本 slot 的
+               提交间隔在 5–11 ms 间抖动，AAC-ELD 编码批处理因此出现
+               2AU 包/30–44 ms 发送间隔，耳机端表现为断音/锯齿停顿。
+               1 ms 切片与 USB PCM 的到达节奏一致，slot 提交与编码包发送平稳。 */
+            const size_t frame_bytes = (src_bits == 24U) ? 6U : 4U;
+            size_t slice_goal = (size_t)(info.sample_rate / 1000U);
+            if (slice_goal == 0U) {
+                slice_goal = 1U;
+            }
+            bool bt_ok = true;
+            size_t off = 0U;
+            while (off < frames) {
+                size_t n = frames - off;
+                if (n > slice_goal) {
+                    n = slice_goal;
+                }
+                if (!audio_route_bt_push_pcm(out_buf + off * frame_bytes, n,
+                                             info.sample_rate, src_bits)) {
+                    bt_ok = false;
+                }
+                media_pace(&pace, n, info.sample_rate);
+                off += n;
+            }
             stats_note_chunk(&info, frames, 0U, 0U, false, bt_ok);
             continue;
         }
 
         /* 有线输出：解析目标格式（高于源时无效，静音不升采样）。 */
+        media_pace_set_lead(&pace, 0);
         uint32_t target_rate = 0U;
         uint8_t target_bits = 0U;
         if (!audio_route_resolve_wired_format(info.sample_rate, info.bits_per_sample,
