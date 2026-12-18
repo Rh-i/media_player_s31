@@ -31,7 +31,7 @@
 
 static const char *TAG = "media_player";
 
-#define MEDIA_CHUNK_FRAMES  2048U
+#define MEDIA_CHUNK_FRAMES  240U
 #define MEDIA_I2S_TIMEOUT_MS 500U
 #define MEDIA_CMD_QUEUE_DEPTH 4U
 

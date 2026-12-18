@@ -38,6 +38,8 @@ struct media_decoder {
             size_t        in_len;
             bool          eof;
             int16_t      *pcm;
+            size_t        pcm_frames;
+            size_t        pcm_pos;
             uint32_t      errors;
         } aac;
         drwav  wav;
@@ -296,6 +298,18 @@ static int read_aac_s32(media_decoder_t *dec, int32_t *out, size_t max_frames,
     if (max_frames > AAC_MAX_FRAMES) {
         max_frames = AAC_MAX_FRAMES;
     }
+    /* 先输出上一帧剩余的 PCM（帧长可能大于调用方 chunk 大小）。 */
+    if (dec->u.aac.pcm_pos < dec->u.aac.pcm_frames) {
+        const size_t avail = dec->u.aac.pcm_frames - dec->u.aac.pcm_pos;
+        const size_t n = (avail < max_frames) ? avail : max_frames;
+        const int16_t *src = dec->u.aac.pcm + dec->u.aac.pcm_pos * 2U;
+        for (size_t i = 0U; i < n * 2U; ++i) {
+            out[i] = (int32_t)src[i] << 16;
+        }
+        dec->u.aac.pcm_pos += n;
+        *frames_out = n;
+        return 1;
+    }
     for (uint32_t guard = 0U; guard < 64U; ++guard) {
         if (dec->u.aac.in_len == 0U && !dec->u.aac.eof) {
             const size_t got = fread(dec->u.aac.in_buf, 1U, AAC_IN_BUF_SIZE,
@@ -328,16 +342,20 @@ static int read_aac_s32(media_decoder_t *dec, int32_t *out, size_t max_frames,
             dec->u.aac.in_len -= consumed;
         }
         if (rc == AAC_DECODER_FRAME && frames > 0U) {
-            if (frames > max_frames) {
-                frames = max_frames;
-            }
             if (info.sample_rate > 0U) {
                 dec->sample_rate = info.sample_rate;
             }
-            for (size_t i = 0U; i < frames * 2U; ++i) {
+            if (frames > AAC_MAX_FRAMES) {
+                frames = AAC_MAX_FRAMES;
+            }
+            dec->u.aac.pcm_frames = frames;
+            dec->u.aac.pcm_pos = 0U;
+            const size_t n = (frames < max_frames) ? frames : max_frames;
+            for (size_t i = 0U; i < n * 2U; ++i) {
                 out[i] = (int32_t)dec->u.aac.pcm[i] << 16;
             }
-            *frames_out = frames;
+            dec->u.aac.pcm_pos = n;
+            *frames_out = n;
             return 1;
         }
         if (rc == AAC_DECODER_NEED_MORE) {
@@ -353,7 +371,6 @@ static int read_aac_s32(media_decoder_t *dec, int32_t *out, size_t max_frames,
             }
             continue;
         }
-        /* decode error: skip bad data and retry */
         ++dec->u.aac.errors;
         if (dec->u.aac.in_len > 0U) {
             size_t skip = adts_skip_to_sync(dec->u.aac.in_buf, dec->u.aac.in_len);
