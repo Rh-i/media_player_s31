@@ -31,7 +31,7 @@ ESP32-S31-WROOM-3 / WT0132S31-S1
 | 屏幕形状 | 方屏；不按圆屏布局做异形 UI/外壳假设 |
 | 烧录 | 双路径：UART0 + CH343P（普通串口烧录/日志）和 HUSB ROM USB-OTG；两条路径互不占 GPIO |
 | HUSB 功能 | 产品口复用 UAC2 + CDC + HID + OTA；不做 OTG Host，不实现 FUSB 外部 PHY |
-| 外部 JTAG | 不使用；调试脚（pad JTAG 54–57）保留给烧录备注，不额外占扩展器 |
+| 外部 JTAG | 不使用；pad JTAG 复用为 GPIO54–57（I2S1 54–56 + 背光 PWM 57），必须保持 USB2JTAG strap 选择 FUSB USB Serial/JTAG（GPIO37 不复位为低） |
 | 低速 IO | TCA9555 16-bit I2C 扩展器 + INT（GPIO48），I2C 地址 0x20–0x27 |
 | 电源键 | 软电源键：GPIO6 内部上拉、LP 可唤醒；短按休眠/唤醒，长按关机 |
 | 负载保持 | GPIO7 = PWR_HOLD，直接控负载开关/PMIC 使能，不放到扩展器 |
@@ -132,13 +132,13 @@ USB-C (HUSB)      ── VBUS 5V ── ESD/保护 ── 合路/理想二极管
 - 烧录路径：
   1. UART0（GPIO58/59）经 CH343P 的 USB-C；
   2. HUSB 进入 ROM USB-OTG 下载模式（BOOT/复位操作）。
-- 不实现 FUSB 外部 PHY、不做 OTG Host；外部 JTAG 不作为必需调试路径。
+- 不实现 FUSB 外部 PHY、不做 OTG Host；外部 JTAG 不作为必需调试路径；GPIO54–57 原为 pad JTAG（MTDO/MTCK/MTDI/MTMS），本方案由 USB2JTAG strap 切到 FUSB 后作为普通 GPIO/I2S/PWM 使用。
 
 ## 7. 设计检查清单
 
 - [ ] RGB565 数据/控制全部使用 LCD IOMUX，未混用 GPIO matrix。
 - [ ] GPIO33/34 用作 LCD D12/D13 后不接受 USB Serial/JTAG 调试；确认 UART0 烧录可用。
-- [ ] GPIO37/38/39/60 的 strap 复位电平未设计成下拉/强驱动。
+- [ ] GPIO37（USB2JTAG select）保持高/勿拉低；GPIO54–57 不复用外部 JTAG，按 GPIO/I2S/PWM 使用。
 - [ ] TCA9555 地址、I2C 上拉、INT 上拉与 MPU6050 总线共享已核对。
 - [ ] 两路 USB VBUS 防反灌和 CC 电阻已核对；CH343P 与 HUSB 5V 合路安全。
 - [ ] 电池分压、背光 PWM 电平与 LCD/触摸复位上电时序已核对。

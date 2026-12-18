@@ -2,8 +2,8 @@
  * @file i2s_in.h
  * @brief 外部 I2S 输入（I2S0 RX，标准 Philips 模式，16/24-bit 立体声）。
  *
- * 开发板默认引脚来自 Kconfig（BCLK=IO4, WS=IO5, DIN=IO6）；
- * 角色（master/slave）可运行时配置，最高 96 kHz / 24-bit。
+ * 开发板默认引脚来自 Kconfig（BCLK=IO49, WS=IO50, DIN=IO51）；
+ * 角色（master/slave）可运行时配置，最高 192 kHz / 24-bit。
  * 仅 I2S0 控制器；24-bit 数据按 3 字节/样点打包（S31 IDF 约定）。
  */
 

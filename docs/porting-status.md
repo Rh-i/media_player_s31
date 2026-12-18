@@ -49,7 +49,7 @@
 | 51 | I2S0 输入 DIN | 输入 | `CONFIG_MEDIA_I2S_IN_DIN_GPIO` | 同上 |
 | 52 | UART1 TX | 输出到外部设备 | `CONFIG_MEDIA_UART_EXT_TX_GPIO` | 已初始化，可发送 |
 | 53 | UART1 RX | 输入 | `CONFIG_MEDIA_UART_EXT_RX_GPIO` | 已初始化 |
-| 54 | I2S1 输出 BCLK | 输出（主机） | `CONFIG_MEDIA_I2S_OUT_BCLK_GPIO` | 已输出正弦测试音 |
+| 54 | I2S1 输出 BCLK | 输出（主机） | `CONFIG_MEDIA_I2S_OUT_BCLK_GPIO` | 192k/24 测试音驱动/字节计数通过；新引脚实物待测 |
 | 55 | I2S1 输出 WS | 输出 | `CONFIG_MEDIA_I2S_OUT_WS_GPIO` | 同上 |
 | 56 | I2S1 输出 DOUT | 输出到外部 DAC/耳放 | `CONFIG_MEDIA_I2S_OUT_DOUT_GPIO` | 同上 |
 | 57 | 屏幕背光 PWM（副机规划） | LEDC | 见 `docs/companion-board-plan.md` | 当前开发板未使用 |
@@ -295,3 +295,5 @@ idf.py -p /dev/serial/by-id/usb-Espressif_USB_JTAG_serial_debug_unit_*-if00 flas
   - I2S1 输出：BCLK=GPIO54、WS=GPIO55、DOUT=GPIO56
   - 背光 PWM=GPIO57（副机）；电池 ADC=GPIO42（ADC1_CH0，副机）
   - TCA9555+I2S0 连续占用 GPIO46–51；`Kconfig`/`sdkconfig.defaults`/WebUI 提示/`docs/pinout.html`/`docs/companion-board-plan.md` 已同步更新。
+
+- **引脚复核**：GPIO46–57 无 strapping 脚、无 LCD IOMUX（43–45）/SD（20–25）/Flash（26–32）/RTC（0/1）冲突；GPIO47 已从固定脚表修正为矩阵脚；GPIO54–57 为原 pad JTAG（MTDO/MTCK/MTDI/MTMS），本方案使用 FUSB USB Serial/JTAG，需保持 USB2JTAG strap（GPIO37 不拉低）后作为普通 GPIO/I2S1/PWM；TCA9555 的 I2C1（46/47）与外设 INT（48）需 3.3 V 上拉；电池 ADC 使用 GPIO42（ADC1_CH0），分压须 ≤3.3 V。新引脚已完成驱动状态快速测试（I2S1 192k/24 测试音字节计数、I2S0 启停/读取、UART1 发送），实物波形/电平待接线验证。

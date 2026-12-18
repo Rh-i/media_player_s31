@@ -344,7 +344,7 @@ footer{border-top:1px solid var(--line);margin-top:34px;padding:20px 0 34px;colo
     <div class="card"><span class="tag ok">PASS</span><h3>数量与 IOMUX</h3><p>49 个 MCU 已分配，5 个空闲，8 个 Flash/NC；RGB565 使用固定 IOMUX，时序路径正确。</p></div>
     <div class="card"><span class="tag ok">PASS</span><h3>双烧录路径</h3><p>UART0 58/59 → CH343P；HUSB 专用 40/41 → ROM USB-OTG。两条路径互不占 GPIO，可互为备份。</p></div>
     <div class="card"><span class="tag ok">PASS</span><h3>电源键</h3><p>GPIO6 内部上拉，是 LP 脚可唤醒；GPIO7 作为 PWR_HOLD 控制负载开关，短按休眠、长按关机。</p></div>
-    <div class="card"><span class="tag warn">WARN</span><h3>Strap 脚</h3><p>GPIO36（D15）与 GPIO40（PCLK）是 strap 敏感脚；37/38/39/60 是剩余脚，不能当普通安全余量。</p></div>
+    <div class="card"><span class="tag warn">WARN</span><h3>Strap 脚</h3><p>GPIO36（D15）与 GPIO40（PCLK）是 strap 敏感脚；37/38/39/60 是剩余脚，不能当普通安全余量。GPIO37 选 USB2JTAG，须保持 FUSB USB Serial/JTAG 生效，GPIO54–57（原 pad JTAG）才可作普通 GPIO/I2S/PWM。</p></div>
     <div class="card"><span class="tag warn">WARN</span><h3>扩展器时序</h3><p>拨轮在 TCA9555 上，1 ms 轮询可行但快速旋转可能丢步；用 INT 读取，备用安全脚仅剩 GPIO5；外部扩展连续集中在 GPIO46–57：TCA9555 46–48、I2S0 49–51、UART1 52–53、I2S1 54–56、背光 PWM 57。</p></div>
     <div class="card"><span class="tag info">NOTE</span><h3>HUSB 40/41</h3><p>HUSB 是模块专用 USB_DP/DM，不是 GPIO40/41；GPIO40 是 LCD PCLK，GPIO41 未引出。</p></div>
   </div>
@@ -420,16 +420,16 @@ const PINS = [
   {n:45,label:"LCD VS",func:"LCD_V_SYNC",status:"assigned",note:"RGB565 IOMUX VSYNC"},
   {n:46,label:"I2C SDA",func:"I2C1 SDA",status:"assigned",note:"MPU6050 + TCA9555；需要上拉"},
   {n:47,label:"I2C SCL",func:"I2C1 SCL",status:"assigned",note:"MPU6050 + TCA9555；需要上拉"},
-  {n:48,label:"EXP INT",func:"GPIO48",status:"assigned",note:"TCA9555 开漏中断输入；紧邻 I2S0"},
+  {n:48,label:"EXP INT",func:"TCA9555 INT",status:"assigned",note:"TCA9555 开漏中断输入；紧邻 I2S0"},
   {n:49,label:"I2S BCLK",func:"I2S0 BCLK",status:"assigned",note:"I2S 外部音频输入；GPIO matrix"},
   {n:50,label:"I2S WS",func:"I2S0 WS",status:"assigned",note:"I2S 外部音频输入；GPIO matrix"},
   {n:51,label:"I2S DIN",func:"I2S0 SD_IN",status:"assigned",note:"I2S 外部音频输入；GPIO matrix"},
   {n:52,label:"UART TX",func:"UART1 TX",status:"assigned",note:"对外设备通信"},
   {n:53,label:"UART RX",func:"UART1 RX",status:"assigned",note:"对外设备通信"},
-  {n:54,label:"I2S1 BCLK",func:"I2S1 BCLK",status:"assigned",note:"有线音频输出 BCLK；GPIO matrix"},
-  {n:55,label:"I2S1 WS",func:"I2S1 WS",status:"assigned",note:"有线音频输出 WS；GPIO matrix"},
-  {n:56,label:"I2S1 DOUT",func:"I2S1 DOUT",status:"assigned",note:"有线音频输出 DOUT；GPIO matrix"},
-  {n:57,label:"BL PWM",func:"LEDC PWM",status:"assigned",note:"屏幕背光 PWM；GPIO matrix"},
+  {n:54,label:"I2S1 BCLK",func:"I2S1 BCLK",status:"assigned",note:"有线音频输出 BCLK；GPIO matrix；原 pad JTAG MTDO"},
+  {n:55,label:"I2S1 WS",func:"I2S1 WS",status:"assigned",note:"有线音频输出 WS；GPIO matrix；原 pad JTAG MTCK"},
+  {n:56,label:"I2S1 DOUT",func:"I2S1 DOUT",status:"assigned",note:"有线音频输出 DOUT；GPIO matrix；原 pad JTAG MTDI"},
+  {n:57,label:"BL PWM",func:"LEDC PWM",status:"assigned",note:"屏幕背光 PWM；GPIO matrix；原 pad JTAG MTMS"},
   {n:58,label:"UART0 TX",func:"UART0 TXD",status:"assigned",note:"→ CH343P RXD；烧录/日志"},
   {n:59,label:"UART0 RX",func:"UART0 RXD",status:"assigned",note:"← CH343P TXD；烧录/日志"},
   {n:60,label:"SPARE",func:"GPIO60 / boot strap",status:"spare",strap:true,note:"空闲；boot strap，保持高/勿强拉"},
@@ -450,10 +450,10 @@ const MOVE_TEXT = {M:"GPIO matrix 可改位置",F:"固定 IOMUX/专用",G:"普�
 const MOVE_CN = {M:"可矩阵",F:"固定",G:"普通",S:"Strap",D:"专用",X:"扩展"};
 function moveTag(n){
   if(n===null) return 'D';
-  if([0,1,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,33,34,35,36,40,43,44,45,47,58,59].includes(n)) return 'F';
+  if([0,1,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,33,34,35,36,40,43,44,45,58,59].includes(n)) return 'F';
   if([26,27,28,29,30,31,32,41].includes(n)) return 'X';
   if([37,38,39,60,61].includes(n)) return 'S';
-  if([2,3,4,42,46,48,49,50,51,52,53,54,55,56,57].includes(n)) return 'M';
+  if([2,3,4,42,46,47,48,49,50,51,52,53,54,55,56,57].includes(n)) return 'M';
   if(n===6) return 'F';
   return 'G';
 }

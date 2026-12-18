@@ -1,6 +1,6 @@
 /**
  * @file uart_ext.h
- * @brief 外部设备串口（UART1，默认 TX=IO10 / RX=IO11，115200 8N1）。
+ * @brief 外部设备串口（UART1，默认 TX=IO52 / RX=IO53，115200 8N1）。
  */
 
 #ifndef USBPODS_UART_EXT_H
