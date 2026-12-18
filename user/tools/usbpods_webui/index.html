@@ -87,6 +87,7 @@
   }
   .port-chip .role { flex: none; display: inline-flex; flex-direction: column; align-items: flex-start; line-height: 1.3; color: var(--muted-2); }
   .port-chip .bi { line-height: 1.3; }
+  .top-reconnect { flex: none; min-height: 34px; padding: 4px 10px; }
   .appbar .spacer { flex: 1; }
   .mode { display: flex; min-height: 40px; border: 1px solid var(--line); background: var(--surface-2); }
   .mode button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; border: 0; background: transparent; color: var(--muted); padding: 5px 12px; font-size: 12px; line-height: 1.25; }
@@ -461,6 +462,7 @@
       <span class="path" id="port-path">/dev/ttyACM0</span>
       <span class="role" id="port-role"><span class="zh">产品端口</span><span class="en">Product port</span></span>
     </button>
+    <button class="btn small top-reconnect" id="top-reconnect" type="button" title="重连当前/所选耳机 / Reconnect current headset">↻ 重连 <span class="en">Reconnect</span></button>
     <div class="spacer"></div>
     <div class="mode" role="group" aria-label="界面模式 / View mode">
       <button type="button" data-view="simple" aria-pressed="true">普通使用 <span class="en">Normal use</span></button>
@@ -1140,6 +1142,9 @@
     el("btn-disconnect").disabled = serialOffline(s);
     el("btn-reconnect").hidden = !(on || used);
     el("btn-reconnect").disabled = serialOffline(s);
+    if (el("top-reconnect")) {
+      el("top-reconnect").disabled = serialOffline(s) || !(on || used);
+    }
 
     // device cards
     const cards = (s.slots || []).map((slot) => {
@@ -2203,6 +2208,7 @@
   el("btn-connect").addEventListener("click", doConnect);
   el("btn-disconnect").addEventListener("click", doDisconnect);
   el("btn-reconnect").addEventListener("click", doReconnect);
+  if (el("top-reconnect")) el("top-reconnect").addEventListener("click", doReconnect);
 
   el("quality-modes").addEventListener("click", (e) => {
     const button = e.target.closest("[data-quality]");
