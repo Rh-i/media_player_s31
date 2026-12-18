@@ -594,7 +594,8 @@
   .media-pre { white-space: pre-wrap; word-break: break-all; font-family: var(--mono); font-size: 11px; line-height: 1.5; background: var(--surface-2); border: 1px solid var(--line); padding: 10px; border-radius: 8px; max-height: 300px; overflow: auto; margin-top: 8px; }
   .codec-panel .group-body { padding: 14px; }
   .codec-panel #codec-panels .group { margin-bottom: 0; border-radius: 9px; background: var(--surface-2); }
-  .codec-stack { display: flex; flex-direction: column; gap: 14px; }
+  .codec-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; align-items: start; }
+  .codec-col { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 
   @media (max-width: 720px) {
     .media-panel .group-head { flex-wrap: wrap; }
@@ -678,7 +679,7 @@
   .sd-details { margin-top: 7px; padding: 5px 8px; border-radius: 7px; font-size: 10px; }
   .media-pre { margin-top: 6px; padding: 7px; border-radius: 6px; font-size: 10px; max-height: 220px; }
   .codec-panel .group-body { padding: 9px 10px; }
-  .codec-stack { gap: 8px; }
+
   .codec-panel #codec-panels .group { border-radius: 8px; }
   .codec-panel #codec-panels .group-head { padding: 6px 9px; }
   .codec-panel #codec-panels .group-head h2 { font-size: 11.5px; }
@@ -700,6 +701,7 @@
   @media (max-width: 720px) {
     .route-board { grid-template-columns: 1fr; }
     .route-flow { display: none; }
+    .codec-columns { grid-template-columns: 1fr; }
   }
   @media (max-width: 520px) {
     .media-form, .media-form-uart { grid-template-columns: 1fr; }
@@ -2056,7 +2058,7 @@
 
     const output = groupHtml("发射与主机", "Transmit & host", txHtml + hostHtml);
 
-    el("codec-panels").innerHTML = `<div class="codec-stack">${left}${active}${output}</div>`;
+    el("codec-panels").innerHTML = `<div class="codec-columns"><div class="codec-col">${left}</div><div class="codec-col">${active}${output}</div></div>`;
   }
 
   // ---------------------------------------------------------------- media

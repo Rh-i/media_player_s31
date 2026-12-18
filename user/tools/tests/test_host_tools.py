@@ -293,7 +293,10 @@ class SourceInvariantTests(unittest.TestCase):
         self.assertNotIn('groupHtml("设备管理"', html)
         self.assertNotIn('media-dashboard', html)
         self.assertNotIn('codec-split', html)
-        self.assertIn("codec-stack", html)
+        self.assertIn("codec-columns", html)
+        self.assertIn("codec-col", html)
+        self.assertNotIn("codec-stack", html)
+        self.assertIn("grid-template-columns: repeat(2, minmax(0, 1fr))", html)
         self.assertLess(html.index('data-media-panel="codec"'),
                         html.index('data-media-panel="i2s_uart"'))
         self.assertLess(html.index('data-media-panel="i2s_uart"'),
