@@ -671,7 +671,7 @@ const NETS = [
     ["GPIO24","SD_CLK","SD · CLK","! 走线短"],["GPIO25","SD_CMD","SD · CMD","4-bit"]
   ]},
   {g:"I2S0 音频输入", cls:"audio", rows:[
-    ["GPIO48","I2S0_BCLK","I2S 输入 · BCLK","96k/24"],["GPIO49","I2S0_WS","I2S 输入 · WS","96k/24"],
+    ["GPIO48","I2S0_BCLK","I2S 输入 · BCLK","192k/24"],["GPIO49","I2S0_WS","I2S 输入 · WS","192k/24"],
     ["GPIO50","I2S0_DIN","I2S 输入 · DIN","! GPIO matrix"]
   ]},
   {g:"I2S1 有线音频输出", cls:"audio", rows:[
@@ -745,7 +745,7 @@ const CARD_DEFS = [
   {side:"left",title:"电源 / 电池",sub:"KEY + HOLD + ADC",group:"电源 / 电池"},
   {side:"right",title:"I2C1 / MPU + TCA",sub:"共享总线",group:"I2C1 / MPU6050 + TCA9555"},
   {side:"right",title:"SD 卡",sub:"4-bit SDIO",group:"SD 卡 / SDIO slot0"},
-  {side:"right",title:"I2S0 输入",sub:"96k/24",group:"I2S0 音频输入"},
+  {side:"right",title:"I2S0 输入",sub:"192k/24",group:"I2S0 音频输入"},
   {side:"right",title:"I2S1 输出",sub:"有线音频",group:"I2S1 有线音频输出"},
   {side:"right",title:"UART1",sub:"外部设备",group:"外部 UART1"},
   {side:"right",title:"USB / 烧录",sub:"双路径",group:"USB / 烧录"},

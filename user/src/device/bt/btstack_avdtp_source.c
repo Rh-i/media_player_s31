@@ -936,6 +936,22 @@ bool a2dp_source_push_pcm_s24(const uint8_t *pcm, size_t frames, uint32_t sample
 void a2dp_source_push_pcm_reset(void)
 {
     push_s24_reset();
+    s_rs_prev[0] = 0;
+    s_rs_prev[1] = 0;
+    s_rs_have_prev = false;
+    s_rs_phase = 0U;
+    s_rs_in_rate = 0U;
+    s_rs_out_rate = 0U;
+    s_rs24_prev[0] = 0;
+    s_rs24_prev[1] = 0;
+    s_rs24_have_prev = false;
+    s_rs24_phase = 0U;
+    s_rs24_in_rate = 0U;
+    s_rs24_out_rate = 0U;
+    if (s_hw_asrc_active) {
+        usbpods_asrc_flush();
+        s_hw_asrc_active = false;
+    }
 }
 
 bool a2dp_source_get_pcm_format(uint32_t *rate_hz, uint8_t *bits)

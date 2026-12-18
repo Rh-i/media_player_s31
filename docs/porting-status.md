@@ -218,7 +218,7 @@ idf.py -p /dev/serial/by-id/usb-Espressif_USB_JTAG_serial_debug_unit_*-if00 flas
 文件：`user/tools/usbpods_webui/usbpods_webui.py`、`index.html`（协议解析、HTTP 动作和前端页面）
 
 - SD 卡：挂载/卸载/刷新、路径输入、目录列表（类型/大小/路径）、上一级；文件分段读取（默认 256 B，偏移可调），显示文本预览与十六进制；`.aac` 文件可触发播放/停止
-- 外部 I2S：显示 I2S0 输入状态（运行、采样率、位深、角色、字节、帧数、最近一次读取的帧数/峰值/样本），支持选择 slave/master 与 8–96 kHz、16/24-bit、启动/停止/读取一次；显示 I2S1 输出状态（运行、采样率、位深、软件音量、字节数），支持启动、设音量、1 kHz 测试音、停止
+- 外部 I2S：显示 I2S0 输入状态（运行、采样率、位深、角色、字节、帧数、最近一次读取的帧数/峰值/样本），支持选择 slave/master 与 8–192 kHz、16/24-bit、启动/停止/读取一次；显示 I2S1 输出状态（运行、采样率、位深、软件音量、字节数），支持启动、设音量、1 kHz 测试音、停止
 - UART1：显示就绪/波特率/TX/RX 字节数；支持设置波特率、发送文本、读取一次并显示十六进制/ASCII
 - 后端轮询 `media/sd/i2s in stat/i2s out stat/uart1 stat/aac stat/enc`，动作后 0.2–0.6 s 补一次状态刷新；`--demo` 模式也能展示模拟 SD 文件和 I2S/UART 状态
 - 新增动作：`sd_mount/sd_umount/sd_ls/sd_read/aac_play/aac_stop/i2s_in_start/i2s_in_stop/i2s_in_read/i2s_out_start/i2s_out_stop/i2s_out_vol/i2s_out_tone/uart1_init/uart1_send/uart1_read/media_refresh`
