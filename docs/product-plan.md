@@ -21,8 +21,9 @@ ESP32-S31 多功能音频播放/路由设备：支持本地 SD 卡、外部 I2S 
 - 方屏副机引脚与供电/烧录方案：见 `companion-board-plan.md`。
 - 可交互引脚图：见 `pinout.html`。
 - 已规划的硬件接口包括：
-  - SDIO slot0：GPIO20–25（SD 卡）
-  - I2S0：GPIO48/49/50（外部音频输入）
+  - SDIO slot0：GPIO20–25（SD 卡，D0=20/D1=21/D2=22/D3=23/CLK=24/CMD=25）
+  - I2S0：GPIO48/49/50（外部音频输入，最高 96k/24）
+  - I2S1：GPIO42/46/56（有线音频输出 BCLK/WS/DOUT）
   - UART1：GPIO51/52（外部设备通信，可用于耳放控制等）
   - UART0：GPIO58/59 → CH343P（烧录/日志）
   - RGB565 方屏、触摸、TCA9555、PMU 等：见副机方案文档
@@ -43,4 +44,4 @@ ESP32-S31 多功能音频播放/路由设备：支持本地 SD 卡、外部 I2S 
 - 迁移自 `Rh-i/usbpods_s31` v1.0.9（USB UAC2 声卡 → 蓝牙 A2DP）。
 - 原 USBPods 工程只保留 USB 声卡功能；本目录承接新的 SD/I2S/USB 播放与
   I2S/耳放/蓝牙输出产品规划。
-- 当前阶段不包含固件代码，也不修改原 USBPods 的功能。
+- 当前已在 `media_player_s31` 建立固件工程（移植自 USBPods v1.0.9，已同步 v1.0.10 共享队列调整）；当前实现进度和开发板验证见 `porting-status.md`。

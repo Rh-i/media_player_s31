@@ -1,0 +1,246 @@
+# 移植工作总览（2026-12-18）
+
+本文档记录 `media_player_s31` 从 `usbpods_s31` 移植到 WT9932S31-TINY 开发板的当前进度、引脚分配、代码改动和验证结果。
+
+## 1. 一句话总结
+
+- 已把 `usbpods_s31` v1.0.9 的完整 ESP-IDF 工程导入 `media_player_s31`，并同步了 `usbpods_s31` v1.0.10 的蓝牙发送包队列调整。
+- 已在无屏幕开发板（WT9932S31-TINY）上加入 SD 卡、I2S0 输入、I2S1 有线输出、UART1、旋钮编码器的驱动和控制台测试命令。
+- 已加入 FDK-AAC 解码支持和 ADTS `.aac` 文件播放路径（SD → I2S1 / 蓝牙 A2DP）。
+- 已把蓝牙层对 USB 的直接依赖改成 `audio_route` 路由层接口，为后续 SD/I2S 多音源和有线输出做准备。
+- 尚未实现：USB→有线输出路由、WAV/FLAC/MP3 解码、外部 I2S 输入路由、完整旋钮交互；多项功能还需上板验证。
+
+## 2. 两个仓库的当前状态
+
+### usbpods_s31
+
+- 当前分支 `main`，工作区干净，最新提交：
+  - `43793de push todolist`：roadmap 增加 VHCI 同步转异步待办
+  - `d1aabe3 release: v1.0.10`：LDAC/LHDC 编码包队列各改为 100 包，共享 PSRAM 包池保持 91,136 B；更新注释、测试、WebUI 版本 `1.0.10` 和 `user/docs/`
+- 初始基线：`b03726b`（v1.0.9 最终版，tag `v1.0.9` = `354382f`）
+- 当前 usbpods v1.0.10 **不包含** AAC 解码器改动；FDK-AAC 解码编译适配和 `device/audio/aac_decoder.*` 只保留在 `media_player_s31`
+
+### media_player_s31
+
+- 基线文档提交：`301cb5c docs: initialize s31 media player planning docs`
+- 导入和新增代码都在工作区，**尚未 git commit**（全部为未提交/未跟踪或已暂存子模块的状态）
+- 子模块已固定到与 usbpods 相同的版本：
+  - `user/third_party/btstack`：`b390176`（Rh-i/btstack 分支 `usbpods-s31-v1.8.3-fixes`）
+  - `user/third_party/fdk-aac`：`716f439`（v2.0.3）
+  - `user/third_party/ldacBT`：`fbffba4` + 嵌套 `libldac` `82b6a1a`
+- 已同步 usbpods v1.0.10：
+  - `LDAC_PKT_QUEUE=100`、`LHDC_PKT_QUEUE=100`、`CODEC_PKT_POOL_BYTES=91136`
+  - `codec_pkt_pool.c/.h`、`bt_core_mode.c` 注释
+  - `user/tools/tests/test_host_tools.py` 断言
+  - WebUI 版本号 `1.0.10`、内存页显示 `91136`
+  - `user/docs/` 中 `layout.md`、`review.md`、`roadmap.md`、`testing/headsets.md`
+
+## 3. 引脚分配
+
+开发板：WT9932S31-TINY（模组 WT0132S31-S1，ESP32-S31，16 MB Flash + 32 MB PSRAM）。
+以下引脚均可通过 `main/Kconfig.projbuild` 修改默认值。
+
+| GPIO | 功能 | 方向 / 模式 | 配置项 / 代码位置 | 当前验证 |
+|---|---|---|---|---|
+| 0 / 1 | 未使用（DVP 摄像头 SCCB 预留） | — | — | — |
+| 48 | I2S0 输入 BCLK | 输入/输出（默认从机，可切主机） | `CONFIG_MEDIA_I2S_IN_BCLK_GPIO` | 已配置并启动，无外部音源 |
+| 49 | I2S0 输入 WS | 同上 | `CONFIG_MEDIA_I2S_IN_WS_GPIO` | 同上 |
+| 50 | I2S0 输入 DIN | 输入 | `CONFIG_MEDIA_I2S_IN_DIN_GPIO` | 同上 |
+| 42 | I2S1 输出 BCLK | 输出（主机） | `CONFIG_MEDIA_I2S_OUT_BCLK_GPIO` | 已输出正弦测试音 |
+| 46 | I2S1 输出 WS | 输出 | `CONFIG_MEDIA_I2S_OUT_WS_GPIO` | 同上 |
+| 56 | I2S1 输出 DOUT | 输出到外部 DAC/耳放 | `CONFIG_MEDIA_I2S_OUT_DOUT_GPIO` | 同上 |
+| 51 | UART1 TX | 输出到外部设备 | `CONFIG_MEDIA_UART_EXT_TX_GPIO` | 已初始化，可发送 |
+| 52 | UART1 RX | 输入 | `CONFIG_MEDIA_UART_EXT_RX_GPIO` | 已初始化 |
+| -1 | 旋钮编码器 A | 禁用 | `CONFIG_MEDIA_ENC_A_GPIO=-1` | 暂不使用（WebUI 操作） |
+| -1 | 旋钮编码器 B | 禁用 | `CONFIG_MEDIA_ENC_B_GPIO=-1` | 同上 |
+| -1 | 旋钮编码器按键 S | 禁用 | `CONFIG_MEDIA_ENC_S_GPIO=-1` | 同上 |
+| 19 | WS2812 状态灯（单颗） | RMT 输出 | `CONFIG_USBPODS_LED_GPIO=19` | 启动日志正常 |
+| 20 | SDMMC slot0 D0 | 双向（固定 IOMUX） | `sd_card.c` | 卡未确认插入，挂载超时 |
+| 21 | SDMMC slot0 D1 | 双向（固定 IOMUX） | `sd_card.c` | 同上 |
+| 22 | SDMMC slot0 D2 | 双向（固定 IOMUX） | `sd_card.c` | 同上 |
+| 23 | SDMMC slot0 D3 | 双向（固定 IOMUX） | `sd_card.c` | 同上 |
+| 24 | SDMMC slot0 CLK | 输出（固定 IOMUX） | `sd_card.c` | 同上 |
+| 25 | SDMMC slot0 CMD | 双向（固定 IOMUX） | `sd_card.c` | 同上 |
+| 33 / 34 | FUSB 专用 USB Serial/JTAG 焊盘 | 调试/烧录/日志 | 不由 GPIO 配置 | FUSB 烧录、日志正常 |
+| 模块 40/41（HUSB） | 产品 USB_DP/DM | High-Speed USB OTG | TinyUSB UAC2+CDC+HID | 枚举正常 |
+| 61 | BOOT 键 | 下载 strap | 不由代码占用 | 系统启动正常 |
+
+说明：
+
+- SD 卡由开发板 3.3 V 供电，SD pad 使用片上 LDO channel 1 输出 1.8 V；开发板没有 CD/WP 引脚。
+- I2S0 默认角色为 **slave**（由外部设备提供 BCLK/WS），也可以运行时切换 master：`i2s in role master|slave`。
+- I2S1 固定为 master，用于有线输出。
+- 引脚已按 `docs/companion-board-plan.md` / `docs/pinout.html` 重分配：SD 20–25、I2S0 输入 48/49/50、I2S1 输出 42/46/56、UART1 51/52；开发板 GPIO46–57 在 U5（未焊接）/DVP 区域，需焊接 U5 或引线
+- 规划中剩余安全空闲脚仅 GPIO5；未分配 IO2/3/12/16/17/18 等开发板排针脚；IO58/59 是 UART0 默认控制台脚；IO36–40、IO60/61 涉及 strap
+- 旧 USBPods 板使用的第二个 LED 脚 GPIO37 本板不驱动（`CONFIG_USBPODS_LED_GPIO_ALT=-1`）。
+
+## 4. 已实现的功能模块
+
+| 模块 | 文件 | 作用 | 状态 |
+|---|---|---|---|
+| SD 卡挂载 | `user/src/device/storage/sd_card.[ch]` | SDMMC slot0 4-bit + LDO1 + FATFS 挂载 `/sdcard` | 代码完成，待插卡验证 |
+| I2S0 输入 | `user/src/device/audio/i2s_in.[ch]` | 标准 I2S RX，16/24-bit，角色可配，最高 96k | 代码完成，可启动/读取 |
+| I2S1 有线输出 | `user/src/device/audio/i2s_out.[ch]` | 标准 I2S TX，16/24-bit，软件音量 0..100 | 代码完成，正弦音测试通过 |
+| UART1 外部串口 | `user/src/device/uart/uart_ext.[ch]` | UART1 初始化、收发、清空 | 代码完成，可发送 |
+| 旋钮编码器 | `user/src/device/input/rotary_encoder.[ch]` | PCNT 正交计数 + 按键 GPIO | 代码完成，初始化通过 |
+| 路由层 | `user/src/device/audio/audio_route.[ch]` | 音源/输出选择、SD 播放状态、蓝牙 PCM 推送、USB 兼容适配 | USB 路径已完成；SD 仅接 AAC；有线 sink 未接 |
+| AAC 解码适配 | `user/src/device/audio/aac_decoder.[ch]` | FDK-AAC ADTS 解码，独立 handle/锁，输出 16-bit 立体声 PCM | 代码完成，未上板验证 |
+| AAC 文件播放 | `user/src/device/audio/aac_player.[ch]` | SD 文件读取 → 解码 → I2S1 与蓝牙 slot 池，带错误重同步/统计 | 代码完成，未上板验证 |
+| 媒体任务 | `user/src/tasks/media_task.c` | CPU0 优先级 3、16 KiB 栈，运行 `aac_player_worker()` | 已创建 |
+| 控制台命令 | `user/src/usbpods_console/console_cmd_media.c` | `media/sd/i2s/uart1/enc/aac` 测试命令 | 大部分命令已上板测试 |
+| FDK-AAC 解码编译 | `user/components/fdk-aac/CMakeLists.txt` | 编码器之外编译 libAACdec/libMpegTPDec/libSBRdec/libSACdec/libDRCdec | 构建通过 |
+| 蓝牙路由钩子 | `a2dp_pump.c`、`btstack_avdtp_source.c/.h`、5 个 codec | 用路由层替代直接查询 USB；增加非 USB 源推 PCM/启动流接口 | 构建通过，USB→BT 待回归 |
+| v1.0.10 同步 | `codec_ldac.c`、`codec_lhdc.c`、`codec_pkt_pool.*` 等 | LDAC/LHDC 各 100 包、91,136 B PSRAM 池、WebUI/测试/文档 | 已同步，构建和单测通过 |
+
+## 5. 主要代码改动清单
+
+### 新增文件
+
+| 文件 | 约行数 | 说明 |
+|---|---:|---|
+| `user/src/device/audio/aac_decoder.[ch]` | 125 + 头文件 | FDK-AAC 解码适配层 |
+| `user/src/device/audio/aac_player.[ch]` | 377 + 头文件 | ADTS AAC 文件播放 |
+| `user/src/device/audio/audio_route.[ch]` | 119 + 头文件 | 音源/输出路由层 |
+| `user/src/device/audio/i2s_in.[ch]` | 209 + 头文件 | I2S0 输入驱动 |
+| `user/src/device/audio/i2s_out.[ch]` | 275 + 头文件 | I2S1 输出驱动 |
+| `user/src/device/storage/sd_card.[ch]` | 138 + 头文件 | TF 卡挂载 |
+| `user/src/device/uart/uart_ext.[ch]` | 93 + 头文件 | UART1 驱动 |
+| `user/src/device/input/rotary_encoder.[ch]` | 141 + 头文件 | 旋钮编码器驱动 |
+| `user/src/tasks/media_task.c` | 20 | 媒体任务入口 |
+| `user/src/usbpods_console/console_cmd_media.c` | 629 | 外设测试控制台命令 |
+| `docs/porting-notes.md`、`docs/porting-status.md` | — | 移植记录和本文档 |
+
+### 修改的已有文件
+
+- 工程/板级：
+  - `main/Kconfig.projbuild`：LED 默认值改 19/-1；新增 `MEDIA_*` 引脚配置项
+  - `sdkconfig.defaults.esp32s31`：WS2812 改为 GPIO19、备用 -1
+  - `user/main/board/board_init.cpp`：初始化 I2S0 RX、I2S1 TX、UART1、旋钮编码器
+  - `user/main/app/app.cpp`：初始化路由与 AAC 播放器，创建 `media_task`
+  - `user/src/tasks/task.hpp`、`user/src/tasks/CMakeLists.txt`：声明/登记 `media_task`
+  - `user/src/device/CMakeLists.txt`：加入 `audio/input/storage/uart` 源目录和 IDF 驱动依赖
+  - `user/components/fdk-aac/CMakeLists.txt`：加入 FDK-AAC 解码所需源文件与头文件路径
+- 蓝牙/路由：
+  - `user/src/device/bt/a2dp_pump.c`：静音保活判断改查路由层
+  - `user/src/device/bt/btstack_avdtp_source.c/.h`：USB 状态判断改路由层；USB 回调按活动源门控；新增 `a2dp_source_push_pcm_s16()`、`usbpods_source_stream_start()`
+  - `codec_sbc.c`、`codec_aac.c`、`codec_aaceld.c`、`codec_ldac.c`、`codec_lhdc.c`：目标格式请求改走路由层；同步 v1.0.10 包队列（LDAC/LHDC 100 包）
+  - `codec_pkt_pool.c/.h`、`bt_core_mode.c`：同步 v1.0.10 池大小/注释
+- 控制台：
+  - `console.c`、`console_internal.h`、`console_util.c`、`CMakeLists.txt`：注册 `console_cmd_media` 和帮助文本
+- 工具/文档：
+  - `user/tools/tests/test_host_tools.py`、`usbpods_webui/*`：同步 v1.0.10
+  - `user/docs/layout.md`、`review.md`、`roadmap.md`、`testing/headsets.md`：同步 v1.0.10
+  - `README.md`、`docs/porting-notes.md`：更新当前进度和同步说明
+
+## 6. 里程碑与当前验证结果
+
+| 里程碑 | 内容 | 验证状态 |
+|---|---|---|
+| M0 基线导入/板级启动 | 导入 v1.0.9 工程；LED 改 GPIO19/-1；FUSB/HUSB 保持 | 构建通过（基线 `0x165140`，静态 DRAM 69,660 B，与 v1.0.9 一致）；已上板：FUSB 日志/烧录、HUSB 枚举、WS2812、蓝牙栈启动正常 |
+| M0b AAC 共享适配 | FDK-AAC 编码器+解码器编译；独立解码 handle/锁 | 两个仓库当时均构建通过；当前 usbpods v1.0.10 已不包含该适配，仅 media 保留；实际 AAC 解码运行未上板验证 |
+| M1 外设 bring-up | SD/I2S0/I2S1/UART1/编码器驱动和控制台命令 | 部分上板：`i2s out fmt/tone/stop` OK；`i2s in fmt/read/stop` 可运行（无外部源时为 0）；`i2s loop` 可运行但无回环线，数据为浮动；`uart1 send` 返回 5 字节；`enc` ready；`sd mount` 返回 `ESP_ERR_TIMEOUT (263)`（可能未插卡），需插卡复测；UART/I2S 回环、编码器旋转点击未做硬件验证 |
+| M2 路由抽象 | 引入 `audio_route`，蓝牙层/USB 解耦 | 构建通过；已烧录启动；`status` 等控制台命令正常；蓝牙耳机未连接（`connected=0`），USB→蓝牙完整播放回归未做；最新固件因运行中的 WebUI 占用产品串口，未做控制台复测 |
+| M4-AAC | SD 读取 ADTS `.aac` → FDK 解码 → I2S1 + 蓝牙 slot 池；`media_task`/`aac play/stop/stat` | 代码完成、构建通过、主机侧 15 项单测通过；**未上板验证**：需要插卡、放入 `.aac` 文件并执行 `sd mount`/`aac play` |
+| v1.0.10 队列同步 | LDAC/LHDC 各 100 包、共享池 91,136 B、测试/WebUI/文档 | 已同步；构建通过；主机侧 15 项单测通过 |
+
+### 当前构建数据
+
+- 最新镜像：`build/usbpods_s31.bin` = `0x2083a0`（2,130,848 B）
+- `factory` 分区 4 MB，剩余 `0x1f7c60`（约 49%）
+- 静态 DIRAM：`.bss` 55,792 B、`.data` 17,056 B；DIRAM 总计 198,244 / 503,744 B（剩余约 305,500 B）
+- 说明：镜像相比 v1.0.9 增加，主要来自新增的 SD/FATFS、I2S、UART、PCNT 驱动以及 FDK-AAC 解码器代码
+
+## 7. 控制台命令
+
+产品口 HUSB（CDC，`cafe:7015`）控制台支持：
+
+- `media` / `mediastat`：查看外设状态
+- `aac play <file>` / `aac stop` / `aac stat`：播放/停止/查看 ADTS `.aac`
+- `sd` / `sd mount` / `sd umount` / `sd ls [dir]` / `sd cat <file> [bytes]` / `sd write <file> <text>`
+- `i2s in [stat|role master|slave|fmt <rate> <16|24>|read|stop]`
+- `i2s out [stat|fmt <rate> <16|24>|vol <0-100>|tone <hz> <ms>|stop]`
+- `i2s loop <rate> <16|24> <ms>`（I2S1 TX 回环到 I2S0 RX，需要外部接线）
+- `uart1 [init [baud]|send <text>|read [ms]|test <text>]`
+- `enc [reset]`
+
+构建/烧录：
+
+```sh
+. user/tools/env/env_idf.sh
+idf.py build
+idf.py -p /dev/serial/by-id/usb-Espressif_USB_JTAG_serial_debug_unit_*-if00 flash
+```
+
+## 8. 尚未完成的工作
+
+| 项目 | 当前情况 |
+|---|---|
+| M3 USB→有线输出路由 | 未实现；`audio_route_sink_select()` 目前只接受蓝牙 sink，USB 输入还不能送到 I2S1 |
+| 蓝牙/有线切换 | 未实现 |
+| SD 的 WAV / FLAC / MP3 解码 | 未实现；目前只有 ADTS `.aac` 播放路径 |
+| `.m4a` 容器 | 未实现；只支持 ADTS `.aac` |
+| 外部 I2S0 输入路由 | 驱动已有，尚未接到路由层/蓝牙/有线输出，也未做采样率转换 |
+| 旋钮编码器交互 | 只有计数/按键读取，尚未映射音量/切源/切输出/播放控制 |
+| LED 状态指示 | 仍是原 USBPods 彩虹渐变，未区分当前音源/输出/播放状态 |
+| SD/I2S/UART 硬件验收 | SD 挂载超时待插卡确认；I2S 回环、UART 回环、编码器旋转/按键待接线验证 |
+| AAC 上板验证 | 未执行；需要 SD 卡上的 `.aac` 文件和输出验证 |
+| USB→蓝牙回归 | v1.0.10 队列改动与 M2 路由抽象后尚未连接耳机/主机音频做完整回归 |
+| 内存压力测试 | AAC 解码 + LHDC/AAC 编码并发时的内部 RAM、slot arena 分配未实测 |
+| 两仓库提交整理 | media 仓库改动尚未 commit；AAC 解码适配是否同步回 usbpods 尚未决定 |
+
+## 9. 建议的下一步顺序
+
+1. 插入 SD 卡复测 `sd mount`、`sd ls`；放入 ADTS `.aac` 文件测试 `aac play/stat`，验证 I2S1 输出和蓝牙 A2DP 输出
+2. 接 I2S1→I2S0 回环线、UART1 TX→RX 回环线、旋钮编码器，完成 M1 硬件验收
+3. 连接蓝牙耳机和 USB 主机音源，回归 USB→蓝牙并检查 `push_drops`/`send_fails`/CPU1 占用
+4. 实现 M3：USB→I2S1 有线输出 + UART1 状态/控制、蓝牙/有线切换
+5. 实现 WAV → FLAC → MP3 解码，复用 `media_task` 和 `audio_route`
+6. 实现外部 I2S 输入路由与采样率匹配
+7. 实现编码器控制映射和状态灯指示
+8. 决定是否把 AAC 解码适配同步回 `usbpods_s31`，并整理提交
+
+
+## 10. 2026-12-18 追加：WebUI 媒体/外设页与零接线测试
+
+### 新增固件能力
+
+- `i2s_in`：增加累计读取帧数 `frames`；96/88.2k 改用音频 APLL 时钟（并降低 mclk 倍数），修复 96k/24 报 `sample rate is too large`
+- `i2s_out`：增加累计写入字节数 `bytes`
+- `uart_ext`：增加波特率/累计 TX/RX 字节计数，支持运行时切换波特率
+- `console_cmd_media`：
+  - `sd ls` 输出 `SD_ENT type=F|D size=N path=...`，`SD_LS count=... path=...`
+  - `sd cat <path> <offset> <length>`（支持引号路径），输出 `SD_CAT offset=... n=... size=... path=...` 与 `SD_HEX off=...: ...`
+  - `i2s in stat` 增加 `frames=`；`i2s out stat` 增加 `bytes=`；`uart1 stat` 增加 `baud/tx_bytes/rx_bytes`
+  - 新增 `i2s in start <rate> <bits> <master|slave>`，每次启动重建 RX 通道（避免 slave 在线重配失败）
+
+### WebUI 新增「媒体 / Media」页
+
+文件：`user/tools/usbpods_webui/usbpods_webui.py`、`index.html`（协议解析、HTTP 动作和前端页面）
+
+- SD 卡：挂载/卸载/刷新、路径输入、目录列表（类型/大小/路径）、上一级；文件分段读取（默认 256 B，偏移可调），显示文本预览与十六进制；`.aac` 文件可触发播放/停止
+- 外部 I2S：显示 I2S0 输入状态（运行、采样率、位深、角色、字节、帧数、最近一次读取的帧数/峰值/样本），支持选择 slave/master 与 8–96 kHz、16/24-bit、启动/停止/读取一次；显示 I2S1 输出状态（运行、采样率、位深、软件音量、字节数），支持启动、设音量、1 kHz 测试音、停止
+- UART1：显示就绪/波特率/TX/RX 字节数；支持设置波特率、发送文本、读取一次并显示十六进制/ASCII
+- 后端轮询 `media/sd/i2s in stat/i2s out stat/uart1 stat/aac stat/enc`，动作后 0.2–0.6 s 补一次状态刷新；`--demo` 模式也能展示模拟 SD 文件和 I2S/UART 状态
+- 新增动作：`sd_mount/sd_umount/sd_ls/sd_read/aac_play/aac_stop/i2s_in_start/i2s_in_stop/i2s_in_read/i2s_out_start/i2s_out_stop/i2s_out_vol/i2s_out_tone/uart1_init/uart1_send/uart1_read/media_refresh`
+
+### 零接线实测结果（WT9932S31-TINY，HUSB+HUSB 仅接电脑）
+
+| 项目 | 结果 |
+|---|---|
+| WebUI → 设备串口连接 | 通过 |
+| WebUI 媒体页 HTML/JS（node --check） | 通过 |
+| 主机侧单测 `test_host_tools.py`（15 项） | 通过 |
+| 媒体状态轮询（MEDIA/SD/I2S_IN/I2S_OUT/UART1/AAC/ENC） | 通过 |
+| SD 挂载 | `ESP_ERR_TIMEOUT (263)`（疑似未插卡/接触，需插卡复测）；未挂载时 `sd ls` 返回 `ERR sd not mounted` |
+| I2S1 输出 48k/16 测试音 100 ms | 通过，状态 running=1、bytes=48000、stop 后 running=0 |
+| I2S1 输出 96k/24 测试音 50 ms | 通过（APLL 生效），状态 running=1、bytes=28800 |
+| I2S0 输入 slave 48k/16 启停 | 通过（无外部时钟时读取 0 帧，符合无接线） |
+| I2S0 输入 master 96k/24 启停/读取 | 通过，单次读取 64 帧（DIN 悬空） |
+| UART1 115200 发送/读取 | 通过，TX=11 B，RX=0 B（未接外部设备） |
+| AAC 播放不存在文件错误路径 | 通过，errors=1、playing=0 |
+| WebUI `--demo` 模式 SD 列表/读取、I2S/UART/AAC 状态 | 通过 |
+| SD 实卡列目录/读文件/AAC 播放 | 待插卡后通过 WebUI 媒体页验证 |
+
+- 最新固件已通过 FUSB 烧录；媒体 WebUI 已在本机 `http://127.0.0.1:8765/` 启动（使用 media 仓库版本）
+- 旧 usbpods 仓库的 WebUI 进程占用产品串口，已停止并替换为 media 版本
+- 构建结果：最新 `build/usbpods_s31.bin` 约 2.1 MB，具体以 `idf.py size` 为准；主机侧 15 项单测通过

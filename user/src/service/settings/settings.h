@@ -1,0 +1,157 @@
+/* Persistent user settings — single NVS blob.
+ *
+ * The RAM cache is `user_settings_t s_cur`. settings_mark_dirty() marks it
+ * for commit; settings_tick() flushes from the settings task after a 200 ms
+ * debounce, and settings_flush() forces a commit before reboot.
+ *
+ * Concurrency: settings_flush() and the cache mutation paths must hold
+ * settings_lock(). Do not write `settings()->field` directly from BT/USB
+ * callbacks without the lock.
+ *
+ * The NVS key, namespace and struct layout are stable. New fields consume
+ * `reserved` bytes; do not reorder existing fields.
+ */
+#pragma once
+
+#include <stdint.h>
+#include <stdbool.h>
+
+#define SETTINGS_VERSION   2        /* v2: 512-byte records + saved-device list */
+#define SETTINGS_NAME_LEN  32
+#define SETTINGS_SAVED_N        8   /* known headsets, MRU order  */
+/* Lite (open-source) caps the USABLE list at the two slot targets. The
+   STORAGE layout stays identical, so full<->lite reflashes keep settings. */
+#ifdef USBPODS_LITE
+#define SETTINGS_SAVED_LIMIT    2
+#else
+#define SETTINGS_SAVED_LIMIT    SETTINGS_SAVED_N
+#endif
+#define SETTINGS_SAVED_NAME_LEN 24
+#define SETTINGS_PHONES_N       4   /* legacy relay-phone list (NVS layout) */
+
+/* usbset bits (1 = on). Erased-flash migration defaults to all-on (low 4). */
+#define USBSET_BOOTCONN  0x01
+#define USBSET_PAUSEDC   0x02
+#define USBSET_UAC1      0x04
+#define USBSET_RATE44    0x08   /* legacy: old 44.1k pipeline bit (unused) */
+#define USBSET_SWVOL     0x10   /* legacy software-USB-volume bit (unused) */
+#define USBSET_RELAY_SBC 0x20   /* legacy phone-relay bit (unused on S31) */
+#define USBSET_UART      0x40   /* hardware UART console (debug-probe bridge):
+                                   printf mirror + debug-key input on the UART
+                                   pins. Default OFF (a floating RX pin can
+                                   inject garbage keystrokes). */
+#define USBSET_GAME      0x80   /* gaming mode: 90/60 ms jitter, ELD forced to
+                                   192k / 4 slots. Default OFF. */
+
+typedef struct __attribute__((packed)) {
+    uint8_t cur_slot;                       /* 1 or 2 */
+    uint8_t usbset;                         /* USBSET_* bits */
+    struct __attribute__((packed)) {
+        uint8_t mac[6];                     /* all-FF / all-00 = empty */
+        char    name[SETTINGS_NAME_LEN];    /* NUL-terminated UTF-8 */
+    } slot[2];
+    uint8_t connmode;                       /* legacy USB connect mode (kept
+                                               for NVS layout; unused)        */
+    uint8_t usb_vol_p1;                     /* legacy USB volume, percent+1
+                                               (kept for NVS layout)          */
+    uint8_t relay_vol_p1;                   /* legacy relay volume (kept)     */
+    struct __attribute__((packed)) {
+        uint8_t mac[6];                     /* all-FF / all-00 = empty        */
+        char    name[SETTINGS_SAVED_NAME_LEN];
+    } saved[SETTINGS_SAVED_N];              /* known headsets, MRU-first — the
+                                               ESP32 model: slots 1/2 are
+                                               assignable favorites, pairing
+                                               never silently evicts a slot  */
+    struct __attribute__((packed)) {
+        uint8_t mac[6];
+        char    name[SETTINGS_SAVED_NAME_LEN];
+    } phones[SETTINGS_PHONES_N];            /* legacy relay sources (kept)    */
+    uint8_t eld_rate;                       /* legacy ELD bitrate (kept for
+                                               NVS layout; ELD is 256k)       */
+    uint8_t board_type;                     /* legacy RP2350 board probe cache
+                                               (kept for NVS layout)          */
+    uint8_t game_level;                     /* legacy gaming profile (unused) */
+    uint8_t bt_mac[6];                      /* local BT MAC, cached at HCI-up:
+                                               USB strings enumerate BEFORE the
+                                               radio is up, so the "USBPods XXXX"
+                                               suffix reads last boot's cache
+                                               (all-zero = not yet known) */
+    uint8_t btn_mode;                       /* legacy button-action setting
+                                               (kept for NVS layout)          */
+    uint8_t relay_aac_rate;                 /* legacy relay AAC cap (kept)    */
+    uint8_t unbind_armed;                   /* 1 = an unbind was armed; the next
+                                               boot consumes it and, IF that boot
+                                               was a real power-cycle (replug,
+                                               not a soft reboot), confirms the
+                                               unbind so the wipe is accepted. */
+    uint8_t dbg_mode;                       /* 1 = debug mode: the console boots
+                                               verbose (AVDTP capability scan +
+                                               AACP protocol chatter). Per-area
+                                               keys still override live. */
+    uint8_t ldac_quality;                   /* LDAC EQMID choice: 0/2 = 660 kbps
+                                               SQ (default; zero-fill compat),
+                                               1 = 330 MQ, 3 = 990 HQ. Applies
+                                               at the next LDAC connection. */
+    uint8_t codec_dis;                      /* source-codec DISABLE bitmask by
+                                               CODEC_ID bit (1<<id): 0x04 AAC,
+                                               0x08 LDAC, 0x10 AAC-ELD, 0x20
+                                               LHDC. 0 = all enabled (zero-fill
+                                               compat). SBC is the mandatory
+                                               baseline and cannot be disabled.
+                                               Applies at the next connection. */
+    uint8_t lhdc_rate;                      /* LHDC V5 bitrate: 0 = auto,
+                                               1 = 256, 2 = 400, 3 = 500,
+                                               4 = 900, 5 = 1000. normal
+                                               caps at 500; lhdc-high uses
+                                               900/1000. Retuned live. */
+    uint8_t hfp_en;                         /* 1 = run the HFP-AG battery SLC.
+                                               0 = OFF, and off is the DEFAULT
+                                               on purpose - the polarity is
+                                               "enable", not "disable", so the
+                                               zero-fill that every existing
+                                               record already has (this byte
+                                               was reserved through 1.0.1)
+                                               lands on off without a
+                                               migration.
+                                               Why off: presenting an AG makes
+                                               some headsets treat the dongle
+                                               as a phone. One rang on the
+                                               user's incoming call purely
+                                               because our AG existed - we
+                                               never send RING or callsetup,
+                                               and neither claiming "no network
+                                               service" nor asserting an
+                                               explicit call-end stopped it
+                                               (both tried on HW, both
+                                               reverted). Another tore its
+                                               whole profile stack down when
+                                               our SLC came up. Battery
+                                               percentage is not worth those.
+                                               Reboot to apply. */
+} user_settings_t;
+
+#ifdef __cplusplus
+extern "C"
+{
+#endif
+
+void settings_init(void);            /* load / migrate; call EARLY in main() */
+void settings_lock(void);            /* serialize multi-field writes / NVS flush */
+void settings_unlock(void);
+user_settings_t *settings(void);     /* the RAM cache — read fields directly */
+void settings_mark_dirty(void);      /* after mutating the cache */
+void settings_tick(void);            /* main-loop cadence: debounced commits */
+bool settings_flush(void);           /* commit NOW (call before any reboot) */
+
+/* Saved-device list: dedupes by MAC, moves to front (MRU), evicts the
+   OLDEST when full — never a slot. Safe from any context (RAM cache). */
+void settings_saved_add(const uint8_t mac[6], const char *name);
+void settings_saved_remove(uint8_t idx);
+void settings_saved_forget(const uint8_t mac[6]);  /* drop a saved entry by MAC */
+void settings_phone_add(const uint8_t mac[6], const char *name);
+void settings_phone_remove(uint8_t idx);
+void settings_debug_dump(void);      /* dirty/saved/phones/ready 诊断 */
+
+#ifdef __cplusplus
+}
+#endif

@@ -1,0 +1,23 @@
+{
+  // 复制为 .vscode/settings.json（已忽略）后按本机情况使用。
+  // ESP-IDF 路径、工具链、串口、clangd.path 等不要写进仓库。
+  "clangd.arguments": [
+    "--background-index",
+    "--query-driver=**",
+    "--compile-commands-dir=${workspaceFolder}/build"
+  ],
+  "C_Cpp.intelliSenseEngine": "disabled",
+  "idf.openOcdConfigs": [
+    "board/esp32s31-builtin.cfg"
+  ],
+  "idf.flashType": "UART",
+  "idf.customExtraVars": {
+    "IDF_TARGET": "esp32s31"
+  },
+  // CMake Tools 不是本工程的构建入口；ESP-IDF 扩展/ idf.py 才是。
+  "cmake.configureOnOpen": false,
+  "cmake.automaticReconfigure": false,
+  "cmake.configureOnEdit": false,
+  "cmake.useCMakePresets": "never",
+  "cmake.buildDirectory": "${workspaceFolder}/.cmake-tools"
+}

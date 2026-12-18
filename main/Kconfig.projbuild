@@ -1,0 +1,96 @@
+menu "USBPods S31 Board"
+
+    config USBPODS_LED_GPIO
+        int "Primary WS2812 GPIO number"
+        range 0 62
+        default 19
+        help
+            GPIO connected to the on-board WS2812. WT9932S31-TINY uses GPIO19.
+            The status task drives this pin and USBPODS_LED_GPIO_ALT together,
+            so one firmware can light either board's LED.
+
+    config USBPODS_LED_GPIO_ALT
+        int "Second WS2812 GPIO number (-1 disables)"
+        range -1 62
+        default -1
+        help
+            Optional second WS2812 data pin, driven with the same color as the
+            primary. WT9932S31-TINY has a single LED on GPIO19, so the default
+            is -1 (disabled). Set to 37 to support the older USBPods board.
+
+    config USBPODS_LED_COUNT
+        int "WS2812 pixel count"
+        range 1 64
+        default 1
+
+    config USBPODS_LED_PERIOD_MS
+        int "Status LED step period (ms) (legacy, currently unused)"
+        range 100 10000
+        default 1000
+        help
+            Kept for compatibility with existing sdkconfig files. The current
+            status LED task always updates every 10 ms with a 3 s rainbow cycle.
+
+    config MEDIA_I2S_IN_BCLK_GPIO
+        int "I2S0 input BCLK GPIO (plan default)"
+        range 0 61
+        default 48
+
+    config MEDIA_I2S_IN_WS_GPIO
+        int "I2S0 input WS GPIO"
+        range 0 61
+        default 49
+
+    config MEDIA_I2S_IN_DIN_GPIO
+        int "I2S0 input DIN GPIO"
+        range 0 61
+        default 50
+
+    config MEDIA_I2S_IN_DEFAULT_MASTER
+        bool "Start I2S0 input as master (default is slave)"
+        default n
+        help
+            Slave mode expects the external device to provide BCLK/WS and is
+            also required for I2S1 TX -> I2S0 RX loopback testing.
+
+    config MEDIA_I2S_OUT_BCLK_GPIO
+        int "I2S1 output BCLK GPIO (wired audio)"
+        range 0 61
+        default 42
+
+    config MEDIA_I2S_OUT_WS_GPIO
+        int "I2S1 output WS GPIO (wired audio)"
+        range 0 61
+        default 46
+
+    config MEDIA_I2S_OUT_DOUT_GPIO
+        int "I2S1 output DOUT GPIO (wired audio)"
+        range 0 61
+        default 56
+
+    config MEDIA_UART_EXT_TX_GPIO
+        int "UART1 external TX GPIO"
+        range 0 61
+        default 51
+
+    config MEDIA_UART_EXT_RX_GPIO
+        int "UART1 external RX GPIO"
+        range 0 61
+        default 52
+
+    config MEDIA_ENC_A_GPIO
+        int "Rotary encoder A GPIO (PCNT, -1 disables)"
+        range -1 61
+        default -1
+
+    config MEDIA_ENC_B_GPIO
+        int "Rotary encoder B GPIO (PCNT, -1 disables)"
+        range -1 61
+        default -1
+
+    config MEDIA_ENC_S_GPIO
+        int "Rotary encoder switch GPIO (active low, -1 disables)"
+        range -1 61
+        default -1
+
+endmenu

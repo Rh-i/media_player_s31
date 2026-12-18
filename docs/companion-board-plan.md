@@ -10,6 +10,7 @@ ESP32-S31-WROOM-3 / WT0132S31-S1
 ├── TCA9555 INT ─────────────── GPIO57（开漏中断输入）
 ├── SDIO slot0 ──────────────── SD 卡（GPIO20–25）
 ├── I2S0 ────────────────────── 外部音频输入（GPIO48/49/50，GPIO matrix）
+├── I2S1 ────────────────────── 有线音频输出 → DAC/耳放（GPIO42/46/56，GPIO matrix）
 ├── UART1 ───────────────────── 外部设备通信（GPIO51/52）
 ├── UART0 ───────────────────── CH343P → USB-C（烧录/日志）
 ├── HUSB 专用 USB ───────────── USB-C（UAC2+CDC+HID+OTA / ROM USB-OTG 烧录）
@@ -34,14 +35,15 @@ ESP32-S31-WROOM-3 / WT0132S31-S1
 | 低速 IO | TCA9555 16-bit I2C 扩展器 + INT（GPIO57），I2C 地址 0x20–0x27 |
 | 电源键 | 软电源键：GPIO6 内部上拉、LP 可唤醒；短按休眠/唤醒，长按关机 |
 | 负载保持 | GPIO7 = PWR_HOLD，直接控负载开关/PMIC 使能，不放到扩展器 |
-| 拨轮 | A/B/S 接 TCA9555 P05/P06/P07，通过 INT 读取；若快速旋转丢步，把 A/B 改到备用 GPIO5/42 |
+| 拨轮 | A/B/S 接 TCA9555 P05/P06/P07，通过 INT 读取；若快速旋转丢步，备用安全 GPIO 仅剩 GPIO5（42 已分配给 I2S1 BCLK） |
 | 指示灯 | 普通 LED，接 TCA9555 P10；不使用 WS2812（原固件的 GPIO19/37 可释放） |
+| 有线音频输出 | I2S1 TX（BCLK=GPIO42, WS=GPIO46, DOUT=GPIO56），与 I2S0 输入使用独立控制器/时钟 |
 | RTC | 单颗 32.768 kHz 晶振接 GPIO0/1 |
 | 电池检测 | GPIO47 ADC1 输入，电阻分压限制在 ≤3.3 V |
 
 ## 3. S31 引脚分配
 
-当前 MCU GPIO 用量：**46 已分配 + 8 空闲 + 8 保留/NC = 62**（模块另有 EN、3V3/GND、
+当前 MCU GPIO 用量：**49 已分配 + 5 空闲 + 8 保留/NC = 62**（模块另有 EN、3V3/GND、
 USB 专用脚和 ANT 等非 GPIO）。
 
 | GPIO | 功能 | 类型/说明 |
@@ -60,15 +62,15 @@ USB 专用脚和 ANT 等非 GPIO）。
 | 37 / 38 / 39 | 空闲（strap） | 37 = JTAG select，38/39 = IDF boot select；保守保持高/勿强拉 |
 | 40 | RGB565 PCLK | LCD IOMUX；启动敏感，复位电平注意 |
 | 41 | NC | 未引出 |
-| 42 | 空闲 | 可作拨轮 A/B 备用 |
+| 42 | I2S1 BCLK | 有线音频输出 BCLK；GPIO matrix |
 | 43 / 44 / 45 | RGB565 DE / HSYNC / VSYNC | LCD IOMUX |
-| 46 | 空闲 | 可作拨轮 A/B 备用 |
+| 46 | I2S1 WS | 有线音频输出 WS；GPIO matrix |
 | 47 | 电池 ADC | ADC1_CH5，分压 ≤3.3 V |
-| 48 / 49 / 50 | I2S0 BCLK / WS / DIN | 外部音频输入；I2S 无固定 IOMUX，走 GPIO matrix |
+| 48 / 49 / 50 | I2S0 BCLK / WS / DIN | 外部音频输入（最高 96k/24）；I2S 无固定 IOMUX，走 GPIO matrix |
 | 51 / 52 | UART1 TX / RX | 外部设备通信；GPIO matrix |
 | 53 / 54 | I2C1 SDA / SCL | MPU6050 + TCA9555，需上拉 |
 | 55 | 屏幕背光 PWM | LEDC |
-| 56 | 空闲 | 可作拨轮 A/B 备用 |
+| 56 | I2S1 DOUT | 有线音频输出 DOUT；GPIO matrix |
 | 57 | TCA9555 INT | 开漏中断输入；启用内部/外部上拉 |
 | 58 / 59 | UART0 TX / RX | → CH343P RXD/TXD（烧录/日志） |
 | 60 | 空闲（strap） | boot strap，保持高/勿强拉 |
@@ -76,7 +78,9 @@ USB 专用脚和 ANT 等非 GPIO）。
 | HUSB | 专用 USB_DP / USB_DM | 模块专用脚 40/41（64-pin 符号 33/34），不占 GPIO |
 | EN | 复位 | 专用 CHIP_PU，低有效，内部上拉 |
 
-空闲安全 GPIO：**5、42、46、56**（37/38/39/60 为 strap，不作普通安全余量）。
+空闲安全 GPIO：**5**（37/38/39/60 为 strap，不作普通安全余量；42/46/56 已分配给 I2S1 输出）。
+
+> 开发板 WT9932S31-TINY 上，GPIO46–57 位于 U5（DVP 2x9 排针焊盘，出厂未焊接）/DVP FPC 区域；使用 I2S0/I2S1/UART1 时需要焊接 U5 排针或从对应焊盘引线。
 
 ## 4. TCA9555 分配
 
@@ -89,8 +93,8 @@ I2C1 地址范围 0x20–0x27（A0–A2 按板级需要配置）；INT 为开漏
 | P02 | 充电 PG | 输入 | 充电电源良好 |
 | P03 | LCD RST | 输出 | 屏幕复位 |
 | P04 | 触摸 RST | 输出 | 触摸控制器复位 |
-| P05 | 拨轮 A | 输入 | 经 INT 读取，非 1 ms 轮询主路径 |
-| P06 | 拨轮 B | 输入 | 同上；丢步可移到 GPIO5/42 |
+| P05 | 拨轮 A | 输入 | 经 INT 读取，非 1 ms 轮询主路径；MCU 备用脚仅剩 GPIO5 |
+| P06 | 拨轮 B | 输入 | 同上；MCU 备用安全脚仅剩 GPIO5（42 已分配 I2S1） |
 | P07 | 拨轮 S（按下） | 输入 | 同上 |
 | P10 | 普通 LED | 输出 | 状态指示；限流电阻 |
 | P11 | 预留按钮 1 | 输入 | 按键到 GND |

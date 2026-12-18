@@ -1,0 +1,105 @@
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# Directory metadata
+.directory
+
+# Temporary files
+*~
+*.swp
+*.swo
+*.bak
+*.tmp
+
+# Log files
+*.log
+
+# Build artifacts and directories
+**/build/
+build/
+*.o
+*.a
+*.out
+# Host-side utilities compiled on Windows
+*.exe
+
+# ESP-IDF specific build outputs
+*.bin
+*.elf
+*.map
+flasher_args.json
+sdkconfig.old
+sdkconfig
+
+# ESP-IDF dependencies
+# For older versions or manual component management
+/code/components/.idf/
+**/code/components/.idf/
+# For modern ESP-IDF component manager
+managed_components/
+
+# Third-party build artifacts
+**/third_party/lhdcv5/target/
+# If ESP-IDF tools are installed/referenced locally to the project
+.espressif/
+
+# CMake generated files
+CMakeCache.txt
+CMakeFiles/
+cmake_install.cmake
+install_manifest.txt
+CTestTestfile.cmake
+
+# Python environment files
+*.pyc
+*.pyo
+*.pyd
+__pycache__/
+*.egg-info/
+dist/
+
+# Virtual environment folders. Keep the pattern narrow: user/tools/env/ is
+# tracked source, only a root-level env/ is a virtualenv.
+venv/
+.venv/
+/env/
+
+# Language Servers
+# .clangd 由 tools/env/gen_clangd.py 按本机工具链生成，因人而异，不提交。
+.clangd
+.clangd/
+.ccls-cache/
+compile_commands.json
+.cache/
+
+# Windows specific
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+
+# User-specific configuration files
+*.user
+# General workspace files, can be from various tools
+*.workspace
+.vscode/settings.json
+.vscode/settings.local.json
+.vscode/*.local.json
+.idea/
+CMakeUserPresets.json
+*.suo
+*.sln.docstates
+
+# local ESP-IDF environment
+env_idf.sh
+
+# USBPods locked-config generated inputs
+/target_override.cmake
+/hw_profile.json
+/user/config/hw_profile.json
+/.usbpods_defaults.sha256
+/sdkconfig.defaults.local
+
+# VS Code CMake Tools must not share the ESP-IDF build directory
+/.cmake-tools/

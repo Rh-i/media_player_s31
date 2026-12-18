@@ -284,10 +284,10 @@ footer{border-top:1px solid var(--line);margin-top:34px;padding:20px 0 34px;colo
   <div>
     <div class="kicker">ESP32-S31 · 方屏副机 · PIN ATLAS</div>
     <h1>每个引脚，<br><em>都有去处。</em></h1>
-    <p class="lede">RGB565 IOMUX、SD、I2S、触摸、RTC、双路 USB 烧录与 TCA9555 低速 IO 的完整分配。</p>
+    <p class="lede">RGB565 IOMUX、SD、I2S0 输入、I2S1 输出、触摸、RTC、双路 USB 烧录与 TCA9555 低速 IO 的完整分配。</p>
     <div class="stats">
-      <div class="stat"><b>46</b><span>MCU 已分配</span></div>
-      <div class="stat"><b>08</b><span>MCU 剩余</span></div>
+      <div class="stat"><b>49</b><span>MCU 已分配</span></div>
+      <div class="stat"><b>05</b><span>MCU 剩余</span></div>
       <div class="stat"><b>16</b><span>TCA9555 IO</span></div>
       <div class="stat"><b>02</b><span>烧录路径</span></div>
     </div>
@@ -339,13 +339,13 @@ footer{border-top:1px solid var(--line);margin-top:34px;padding:20px 0 34px;colo
 
 
 <section class="section" id="audit">
-  <div class="sec-head"><span class="sec-num">03 / CHECK</span><h2>分配检查</h2><p>46 + 08 + 08 = 62</p></div>
+  <div class="sec-head"><span class="sec-num">03 / CHECK</span><h2>分配检查</h2><p>49 + 05 + 08 = 62</p></div>
   <div class="audit">
-    <div class="card"><span class="tag ok">PASS</span><h3>数量与 IOMUX</h3><p>46 个 MCU 已分配，8 个空闲，8 个 Flash/NC；RGB565 使用固定 IOMUX，时序路径正确。</p></div>
+    <div class="card"><span class="tag ok">PASS</span><h3>数量与 IOMUX</h3><p>49 个 MCU 已分配，5 个空闲，8 个 Flash/NC；RGB565 使用固定 IOMUX，时序路径正确。</p></div>
     <div class="card"><span class="tag ok">PASS</span><h3>双烧录路径</h3><p>UART0 58/59 → CH343P；HUSB 专用 40/41 → ROM USB-OTG。两条路径互不占 GPIO，可互为备份。</p></div>
     <div class="card"><span class="tag ok">PASS</span><h3>电源键</h3><p>GPIO6 内部上拉，是 LP 脚可唤醒；GPIO7 作为 PWR_HOLD 控制负载开关，短按休眠、长按关机。</p></div>
     <div class="card"><span class="tag warn">WARN</span><h3>Strap 脚</h3><p>GPIO36（D15）与 GPIO40（PCLK）是 strap 敏感脚；37/38/39/60 是剩余脚，不能当普通安全余量。</p></div>
-    <div class="card"><span class="tag warn">WARN</span><h3>扩展器时序</h3><p>拨轮在 TCA9555 上，1 ms 轮询可行但快速旋转可能丢步；用 INT 读取，实测丢步则把 A/B 移回 GPIO5/42。</p></div>
+    <div class="card"><span class="tag warn">WARN</span><h3>扩展器时序</h3><p>拨轮在 TCA9555 上，1 ms 轮询可行但快速旋转可能丢步；用 INT 读取，GPIO42 已分配给 I2S1 BCLK，备用安全脚仅剩 GPIO5。</p></div>
     <div class="card"><span class="tag info">NOTE</span><h3>HUSB 40/41</h3><p>HUSB 是模块专用 USB_DP/DM，不是 GPIO40/41；GPIO40 是 LCD PCLK，GPIO41 未引出。</p></div>
   </div>
 </section>
@@ -414,11 +414,11 @@ const PINS = [
   {n:39,label:"SPARE",func:"GPIO39 / boot strap",status:"spare",strap:true,note:"空闲；IDF 标 boot select，保守保持高/勿强拉"},
   {n:40,label:"LCD PCLK",func:"LCD_PCLK",status:"assigned",strap:true,note:"RGB565 IOMUX PCLK；启动敏感脚，注意复位电平"},
   {n:41,label:"NC",func:"未引出",status:"reserved",note:"未 bonded，包上不可用"},
-  {n:42,label:"SPARE",func:"GPIO42 / ADC1",status:"spare",note:"空闲；可作拨轮 A/B 备用脚"},
+  {n:42,label:"I2S1 BCLK",func:"I2S1 BCLK",status:"assigned",note:"有线音频输出 BCLK；GPIO matrix"},
   {n:43,label:"LCD DE",func:"LCD_H_ENABLE",status:"assigned",note:"RGB565 IOMUX DE"},
   {n:44,label:"LCD HS",func:"LCD_H_SYNC",status:"assigned",note:"RGB565 IOMUX HSYNC"},
   {n:45,label:"LCD VS",func:"LCD_V_SYNC",status:"assigned",note:"RGB565 IOMUX VSYNC"},
-  {n:46,label:"SPARE",func:"GPIO46 / ADC1",status:"spare",note:"空闲；可作拨轮 A/B 备用脚"},
+  {n:46,label:"I2S1 WS",func:"I2S1 WS",status:"assigned",note:"有线音频输出 WS；GPIO matrix"},
   {n:47,label:"BAT ADC",func:"ADC1_CH5",status:"assigned",note:"电池电压采样；分压到 ≤3.3V"},
   {n:48,label:"I2S BCLK",func:"I2S0 BCLK",status:"assigned",note:"I2S 外部音频输入；GPIO matrix"},
   {n:49,label:"I2S WS",func:"I2S0 WS",status:"assigned",note:"I2S 外部音频输入；GPIO matrix"},
@@ -428,7 +428,7 @@ const PINS = [
   {n:53,label:"I2C SDA",func:"I2C1 SDA",status:"assigned",note:"MPU6050 + TCA9555；需要上拉"},
   {n:54,label:"I2C SCL",func:"I2C1 SCL",status:"assigned",note:"MPU6050 + TCA9555；需要上拉"},
   {n:55,label:"BL PWM",func:"LEDC PWM",status:"assigned",note:"屏幕背光 PWM"},
-  {n:56,label:"SPARE",func:"GPIO56",status:"spare",note:"空闲；可作拨轮 A/B 备用脚"},
+  {n:56,label:"I2S1 DOUT",func:"I2S1 DOUT",status:"assigned",note:"有线音频输出 DOUT；GPIO matrix"},
   {n:57,label:"EXP INT",func:"GPIO57",status:"assigned",note:"TCA9555 开漏中断输入"},
   {n:58,label:"UART0 TX",func:"UART0 TXD",status:"assigned",note:"→ CH343P RXD；烧录/日志"},
   {n:59,label:"UART0 RX",func:"UART0 RXD",status:"assigned",note:"← CH343P TXD；烧录/日志"},
@@ -453,7 +453,7 @@ function moveTag(n){
   if([0,1,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,33,34,35,36,40,43,44,45,47,58,59].includes(n)) return 'F';
   if([26,27,28,29,30,31,32,41].includes(n)) return 'X';
   if([37,38,39,60,61].includes(n)) return 'S';
-  if([2,3,4,48,49,50,51,52,53,54,55,57].includes(n)) return 'M';
+  if([2,3,4,42,46,48,49,50,51,52,53,54,55,56,57].includes(n)) return 'M';
   if(n===6) return 'F';
   return 'G';
 }
@@ -670,9 +670,13 @@ const NETS = [
     ["GPIO22","SD_D2","SD · D2","4-bit"],["GPIO23","SD_D3","SD · D3","4-bit"],
     ["GPIO24","SD_CLK","SD · CLK","! 走线短"],["GPIO25","SD_CMD","SD · CMD","4-bit"]
   ]},
-  {g:"I2S 音频输入", cls:"audio", rows:[
-    ["GPIO48","I2S_BCLK","I2S 连接器 · BCLK","192k/24"],["GPIO49","I2S_WS","I2S 连接器 · WS","192k/24"],
-    ["GPIO50","I2S_DIN","I2S 连接器 · DIN","! GPIO matrix"]
+  {g:"I2S0 音频输入", cls:"audio", rows:[
+    ["GPIO48","I2S0_BCLK","I2S 输入 · BCLK","96k/24"],["GPIO49","I2S0_WS","I2S 输入 · WS","96k/24"],
+    ["GPIO50","I2S0_DIN","I2S 输入 · DIN","! GPIO matrix"]
+  ]},
+  {g:"I2S1 有线音频输出", cls:"audio", rows:[
+    ["GPIO42","I2S1_BCLK","I2S 输出 · BCLK","GPIO matrix"],["GPIO46","I2S1_WS","I2S 输出 · WS","GPIO matrix"],
+    ["GPIO56","I2S1_DOUT","I2S 输出 · DOUT","! GPIO matrix"]
   ]},
   {g:"外部 UART1", cls:"touch", rows:[
     ["GPIO51","UART1_TX","外部设备 · RX","3.3V 电平"],["GPIO52","UART1_RX","外部设备 · TX","3.3V 电平"]
@@ -741,7 +745,8 @@ const CARD_DEFS = [
   {side:"left",title:"电源 / 电池",sub:"KEY + HOLD + ADC",group:"电源 / 电池"},
   {side:"right",title:"I2C1 / MPU + TCA",sub:"共享总线",group:"I2C1 / MPU6050 + TCA9555"},
   {side:"right",title:"SD 卡",sub:"4-bit SDIO",group:"SD 卡 / SDIO slot0"},
-  {side:"right",title:"I2S",sub:"192k/24",group:"I2S 音频输入"},
+  {side:"right",title:"I2S0 输入",sub:"96k/24",group:"I2S0 音频输入"},
+  {side:"right",title:"I2S1 输出",sub:"有线音频",group:"I2S1 有线音频输出"},
   {side:"right",title:"UART1",sub:"外部设备",group:"外部 UART1"},
   {side:"right",title:"USB / 烧录",sub:"双路径",group:"USB / 烧录"},
   {side:"right",title:"TCA9555",sub:"16-bit 低速 IO",group:"TCA9555 低速 IO"},
