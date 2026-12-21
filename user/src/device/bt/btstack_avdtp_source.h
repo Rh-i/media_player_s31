@@ -17,8 +17,9 @@
 #define AUDIO_SLOT_COUNT_ELD      6 // AAC-ELD: 480 samples/slot, 6*10ms = 60ms buffer
 #define AUDIO_SLOT_COUNT_ELD_320  9 // legacy (unused): 320 kbps ELD headroom
 #define AUDIO_SLOT_COUNT_ELD_GAME 4 // legacy (unused): gaming-mode latency
-#define AUDIO_SLOT_COUNT_LDAC  96   // LDAC: 128 samples/slot, 96*1.33ms(96k) = 128ms buffer
-#define AUDIO_SLOT_COUNT_MAX   96   // pool size = max of all above; the arena
+#define AUDIO_SLOT_COUNT_LDAC  32   // LDAC: 128 samples/slot, 32*1.33ms(96k) = 43ms buffer
+                                    // (24 KiB arena; 96 slots was 72 KiB of internal SRAM)
+#define AUDIO_SLOT_COUNT_MAX   48   // pool size = max of all above (LHDC); the arena
                                     // capped by SLOT_ARENA_MAX_BYTES (80 KB) in a2dp_slots.c
 #define AUDIO_SLOT_MAX_SAMPLES 1024
 #define AUDIO_SLOT_MAX_INT16   (AUDIO_SLOT_MAX_SAMPLES * 2)  // stereo

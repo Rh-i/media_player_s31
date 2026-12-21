@@ -31,11 +31,22 @@ ESP_HEAP_H = """\
 #include <stdlib.h>
 #define MALLOC_CAP_SPIRAM 0
 #define MALLOC_CAP_8BIT 0
+#define MALLOC_CAP_INTERNAL 0
+#define MALLOC_CAP_DMA 0
 static inline void *heap_caps_calloc(size_t n, size_t s, int caps)
 {
     (void)caps;
     return calloc(n, s);
 }
+static inline void *heap_caps_aligned_alloc(size_t align, size_t size, int caps)
+{
+    (void)caps;
+    void *p = NULL;
+    if (align < sizeof(void *)) align = sizeof(void *);
+    if (posix_memalign(&p, align, size) != 0) return NULL;
+    return p;
+}
+static inline void heap_caps_free(void *p) { free(p); }
 """
 
 
@@ -154,7 +165,8 @@ int main(int argc, char **argv)
         exe = self.dir / "m4a_test"
         subprocess.run(
             [self.gcc, "-O2", "-I", str(self.dir), "-I", str(SRC),
-             str(harness), str(AUDIO / "media_m4a.c"), "-o", str(exe)],
+             str(harness), str(AUDIO / "media_m4a.c"),
+             str(AUDIO / "media_io.c"), "-o", str(exe)],
             check=True, capture_output=True, text=True)
         out = subprocess.run([str(exe), str(m4a)], check=True,
                              capture_output=True, text=True)

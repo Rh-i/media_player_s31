@@ -96,6 +96,11 @@ bool audio_route_sink_select(audio_route_sink_t sink)
         return false;
     }
     atomic_store(&s_sink, (uint8_t)sink);
+    if (sink == AUDIO_ROUTE_SINK_WIRED) {
+        /* UAC2 输入→有线输出时不受蓝牙 codec 目标格式约束：清掉旧主机
+           格式请求，让 UAC2 重新向主机公开全部支持采样率。 */
+        usb_audio_clear_request();
+    }
     atomic_fetch_add(&s_generation, 1U);
     return true;
 }
@@ -236,11 +241,17 @@ bool audio_route_bt_push_pcm_s24(const uint8_t *pcm, size_t frames, uint32_t sam
 
 bool audio_route_request_format(uint32_t rate, uint8_t bits)
 {
+    const bool valid = rate != 0U && (bits == 16U || bits == 24U);
     if (atomic_load(&s_source) == (uint8_t)AUDIO_ROUTE_SOURCE_USB) {
-        return usb_audio_request_format(rate, bits);
+        if (atomic_load(&s_sink) == (uint8_t)AUDIO_ROUTE_SINK_BT) {
+            return usb_audio_request_format(rate, bits);
+        }
+        /* 蓝牙编码器只控制 UAC2→蓝牙路径的主机格式；有线输出时保持
+           UAC2 输入格式独立可配，不被 codec 的 48k/16 请求拉低。 */
+        usb_audio_clear_request();
     }
-    /* 非 USB 源：由路由/重采样器处理目标格式，不向主机发 USBREQ。 */
-    return rate != 0U && (bits == 16U || bits == 24U);
+    /* 非 USB 源或非蓝牙输出：由路由/重采样器处理目标格式，不向主机发 USBREQ。 */
+    return valid;
 }
 
 bool audio_route_usb_controls_bt(void)

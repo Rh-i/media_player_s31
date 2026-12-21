@@ -18,3 +18,4 @@ bool console_cmd_core(const char *line);
 bool console_cmd_slots(const char *line);
 bool console_cmd_tail(const char *line);
 bool console_cmd_media(const char *line);
+bool console_cmd_periph(const char *line);

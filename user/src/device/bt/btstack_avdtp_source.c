@@ -1445,6 +1445,7 @@ void a2dp_source_set_lhdc_enabled(bool enabled)   { set_codec_enabled(CODEC_ID_L
 
 bool a2dp_source_set_lhdc_bitrate(uint16_t kbps)
 {
+#ifdef HAVE_LHDC
     uint8_t rate;
     switch (kbps)
     {
@@ -1462,6 +1463,10 @@ bool a2dp_source_set_lhdc_bitrate(uint16_t kbps)
     settings_unlock();
     codec_lhdc_request_rate(rate == 0U ? 4U : rate);   /* apply live on the next encoder tick */
     return true;
+#else
+    (void)kbps;
+    return false;
+#endif
 }
 
 void a2dp_source_set_ldac_quality(uint16_t kbps)
@@ -1600,6 +1605,7 @@ static uint8_t active_pkt_pref(bool lhdc)
     return lhdc ? cfg.lhdc_pkt : cfg.ldac_pkt;
 }
 
+#ifdef HAVE_LHDC
 static bool lhdc_use_2dh5_only(void)
 {
     const uint8_t pref = active_pkt_pref(true);
@@ -1622,6 +1628,7 @@ static bool lhdc_use_2dh5_only(void)
     }
     return true;
 }
+#endif /* HAVE_LHDC */
 
 static bool ldac_use_2dh5_only(void)
 {
@@ -4200,6 +4207,13 @@ void usbpods_usb_volume_changed(uint8_t volume_0_127)
 
 void usbpods_usb_format_changed(uint32_t rate, uint8_t bits)
 {
+    /* 只有在 UAC2→蓝牙路径才让主机格式变化影响蓝牙链路；UAC2→有线
+       时主机改采样率不应触发 LDAC/LHDC 重连对齐。 */
+    if (audio_route_source() != AUDIO_ROUTE_SOURCE_USB ||
+        audio_route_sink() != AUDIO_ROUTE_SINK_BT)
+    {
+        return;
+    }
     if (!bt_on_main_thread()) { (void)bt_post_usb_format(rate, bits); return; }
     (void)bits;
     if ((cur_codec != CODEC_ID_LDAC && cur_codec != CODEC_ID_LHDC) ||

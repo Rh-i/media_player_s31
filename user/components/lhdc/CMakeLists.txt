@@ -1,5 +1,15 @@
 # Savitech LHDC V5 encoder: Rust staticlib (user/third_party/lhdcv5) + its C wrapper.
 #
+# The entire component is compiled out when CONFIG_USBPODS_ENABLE_LHDC=n
+# (default).  Keeping the Rust staticlib out of the link frees its .iram1.lhdc
+# hot path (~24.6 KiB internal IRAM) and flash text; no source edits are
+# needed to toggle it (menuconfig or sdkconfig.defaults.local).
+if(NOT CONFIG_USBPODS_ENABLE_LHDC)
+    idf_component_register()
+    message(STATUS "[usbpods] LHDC V5 disabled (CONFIG_USBPODS_ENABLE_LHDC=n)")
+else()
+# Savitech LHDC V5 encoder: Rust staticlib (user/third_party/lhdcv5) + its C wrapper.
+#
 # The Rust crate is no_std and allocates through newlib malloc/free (see
 # src/rt.rs), so the archive links directly into the IDF firmware.  The
 # staticlib is built here, at IDF build time, for the S31's rv32imafc core.
@@ -47,3 +57,4 @@ target_link_libraries(${COMPONENT_LIB} INTERFACE "${LHDC_RUST_LIB}")
 
 # Upstream Android code is not written to this project's -Werror standard.
 target_compile_options(${COMPONENT_LIB} PRIVATE -Wno-error -O2)
+endif()

@@ -23,6 +23,14 @@ static const char *TAG = "i2s_out";
 #ifndef CONFIG_MEDIA_I2S_OUT_DOUT_GPIO
 #define CONFIG_MEDIA_I2S_OUT_DOUT_GPIO 56
 #endif
+#ifndef CONFIG_MEDIA_I2S_OUT_MCLK_GPIO
+#define CONFIG_MEDIA_I2S_OUT_MCLK_GPIO 35
+#endif
+#if CONFIG_MEDIA_I2S_OUT_MCLK_GPIO >= 0
+#define I2S_OUT_MCLK_PIN ((gpio_num_t)CONFIG_MEDIA_I2S_OUT_MCLK_GPIO)
+#else
+#define I2S_OUT_MCLK_PIN I2S_GPIO_UNUSED
+#endif
 
 static i2s_chan_handle_t s_tx;
 static bool s_running;
@@ -69,7 +77,7 @@ static bool create_tx(uint32_t rate_hz, uint8_t bits)
             (bits == 24U) ? I2S_DATA_BIT_WIDTH_24BIT : I2S_DATA_BIT_WIDTH_16BIT,
             I2S_SLOT_MODE_STEREO),
         .gpio_cfg = {
-            .mclk = I2S_GPIO_UNUSED,
+            .mclk = I2S_OUT_MCLK_PIN,
             .bclk = (gpio_num_t)CONFIG_MEDIA_I2S_OUT_BCLK_GPIO,
             .ws = (gpio_num_t)CONFIG_MEDIA_I2S_OUT_WS_GPIO,
             .dout = (gpio_num_t)CONFIG_MEDIA_I2S_OUT_DOUT_GPIO,
@@ -135,10 +143,10 @@ bool i2s_out_start(uint32_t rate_hz, uint8_t bits)
     s_rate = rate_hz;
     s_bits = bits;
     s_running = true;
-    ESP_LOGI(TAG, "started %lu Hz %u-bit pins bclk=%d ws=%d dout=%d",
+    ESP_LOGI(TAG, "started %lu Hz %u-bit pins bclk=%d ws=%d dout=%d mclk=%d",
              (unsigned long)rate_hz, (unsigned)bits,
              CONFIG_MEDIA_I2S_OUT_BCLK_GPIO, CONFIG_MEDIA_I2S_OUT_WS_GPIO,
-             CONFIG_MEDIA_I2S_OUT_DOUT_GPIO);
+             CONFIG_MEDIA_I2S_OUT_DOUT_GPIO, CONFIG_MEDIA_I2S_OUT_MCLK_GPIO);
     return true;
 }
 

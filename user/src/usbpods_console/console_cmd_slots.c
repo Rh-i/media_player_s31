@@ -79,6 +79,7 @@ bool console_cmd_slots(const char *line)
         }
         console_printf("CODEC LDAC %s %s\r\n",
                        codec_enabled(CODEC_ID_LDAC) ? "on" : "off", ldac_text);
+#ifdef HAVE_LHDC
         const int lhdc_mode = codec_lhdc_setting_mode_kbps();
         char lhdc_text[12];
         if (lhdc_mode == 0)
@@ -91,12 +92,20 @@ bool console_cmd_slots(const char *line)
         }
         console_printf("CODEC LHDC %s %s\r\n",
                        codec_enabled(CODEC_ID_LHDC) ? "on" : "off", lhdc_text);
+#endif
         return true;
     }
 
     if (strncmp(line, "codec ", 6) == 0)
     {
         const char *arg = line + 6;
+#ifndef HAVE_LHDC
+        if (strcmp(arg, "lhdc on") == 0 || strcmp(arg, "lhdc off") == 0)
+        {
+            console_out("ERR lhdc disabled in build\r\n");
+            return true;
+        }
+#endif
         if (strcmp(arg, "aac on") == 0)
         {
             a2dp_source_set_aac_enabled(true);
@@ -169,6 +178,15 @@ bool console_cmd_slots(const char *line)
         return true;
     }
 
+#ifndef HAVE_LHDC
+    if (strncmp(line, "lhdc ", 5) == 0)
+    {
+        console_out("ERR lhdc disabled in build\r\n");
+        return true;
+    }
+#endif
+
+#ifdef HAVE_LHDC
     if (strncmp(line, "lhdc ", 5) == 0)
     {
         const char *arg = line + 5;
@@ -198,6 +216,7 @@ bool console_cmd_slots(const char *line)
         }
         return true;
     }
+#endif /* HAVE_LHDC */
 
     if (strcmp(line, "scan") == 0)
     {
@@ -283,6 +302,17 @@ bool console_cmd_slots(const char *line)
 
         const char *sub = end;
         while (*sub == ' ') ++sub;
+#ifndef HAVE_LHDC
+        if (strncmp(sub, "lhdc ", 5) == 0 ||
+            strncmp(sub, "lhdc_hz ", 8) == 0 ||
+            strncmp(sub, "lhdc_bits ", 10) == 0 ||
+            strncmp(sub, "lhdc_pkt ", 9) == 0 ||
+            strncmp(sub, "codec lhdc ", 11) == 0)
+        {
+            console_out("ERR lhdc disabled in build\r\n");
+            return true;
+        }
+#endif
         if (*sub == '\0')
         {
             char codecs[40], ldac[12], lhdc[12], lhz[12], lbits[8];

@@ -43,28 +43,33 @@
 | GPIO | 功能 | 方向 / 模式 | 配置项 / 代码位置 | 当前验证 |
 |---|---|---|---|---|
 | 0 / 1 | 未使用（DVP 摄像头 SCCB 预留） | — | — | — |
-| 46 / 47 / 48 | TCA9555 I2C1 SDA/SCL + INT（副机规划） | 开漏/输入 | 见 `docs/companion-board-plan.md` | 当前开发板未接 TCA9555 |
+| 2 / 3 / 4 | MPU6050 专用 LP_I2C0 SCL/SDA + INT（副机规划，RTCIO） | 开漏/输入 | 见 `docs/screen-subsystem-schematic.md` | 当前开发板未使用 |
+| 16 / 17 / 18 | GTW623 专用 I2C0 SCL/SDA + INT（副机规划，紧邻 QSPI 屏幕） | 开漏/输入 | 见 `docs/screen-subsystem-schematic.md` | 当前开发板未使用 |
+| 38 / 39 / 40 | 编码器 A/B/S 直连（副机规划，PCNT + 按键） | 输入 | 见 `docs/screen-subsystem-schematic.md` | 当前开发板未使用 |
+| 46 / 47 / 48 | TCA9555 专用 I2C1 SDA/SCL + INT（副机规划，16-bit 0x20，16/16 用满） | 开漏/输入 | 见 `docs/screen-subsystem-schematic.md` | 当前开发板未接 TCA9555 |
 | 49 | I2S0 输入 BCLK | 输入/输出（默认从机，可切主机） | `CONFIG_MEDIA_I2S_IN_BCLK_GPIO` | 已配置并启动，无外部音源 |
 | 50 | I2S0 输入 WS | 同上 | `CONFIG_MEDIA_I2S_IN_WS_GPIO` | 同上 |
 | 51 | I2S0 输入 DIN | 输入 | `CONFIG_MEDIA_I2S_IN_DIN_GPIO` | 同上 |
 | 52 | UART1 TX | 输出到外部设备 | `CONFIG_MEDIA_UART_EXT_TX_GPIO` | 已初始化，可发送 |
 | 53 | UART1 RX | 输入 | `CONFIG_MEDIA_UART_EXT_RX_GPIO` | 已初始化 |
-| 54 | I2S1 输出 BCLK | 输出（主机） | `CONFIG_MEDIA_I2S_OUT_BCLK_GPIO` | 192k/24 测试音驱动/字节计数通过；新引脚实物待测 |
-| 55 | I2S1 输出 WS | 输出 | `CONFIG_MEDIA_I2S_OUT_WS_GPIO` | 同上 |
-| 56 | I2S1 输出 DOUT | 输出到外部 DAC/耳放 | `CONFIG_MEDIA_I2S_OUT_DOUT_GPIO` | 同上 |
-| 57 | 屏幕背光 PWM（副机规划） | LEDC | 见 `docs/companion-board-plan.md` | 当前开发板未使用 |
+| 43 | I2S1 输出 BCLK（当前测试固件；<47） | 输出（主机） | `CONFIG_MEDIA_I2S_OUT_BCLK_GPIO=43` | 当前测试默认；杜邦线接 CS4344 SCLK；Rev B 正式规划为 GPIO54 |
+| 44 | I2S1 输出 WS（当前测试固件；<47） | 输出 | `CONFIG_MEDIA_I2S_OUT_WS_GPIO=44` | 当前测试默认；接 CS4344 LRCLK；Rev B 正式规划为 GPIO55 |
+| 45 | I2S1 输出 DOUT（当前测试固件；<47） | 输出到外部 DAC/耳放 | `CONFIG_MEDIA_I2S_OUT_DOUT_GPIO=45` | 当前测试默认；接 CS4344 SDIN；Rev B 正式规划为 GPIO56 |
+| 35 | I2S1 MCLK（可选，副机/开发板 CS4344 测试） | 输出 | `CONFIG_MEDIA_I2S_OUT_MCLK_GPIO=35` | 新固件默认启用；Rev B CS43131 为主机时可悬空 |
+| 57 | 空闲 / BV6820A SWIRE 测试点预留（副机规划） | — | 见 `docs/screen-subsystem-schematic.md` | 当前开发板未使用 |
 | 42 | 电池 ADC（副机规划） | ADC1_CH0 | 见 `docs/companion-board-plan.md` | 当前开发板未使用 |
-| -1 | 旋钮编码器 A | 禁用 | `CONFIG_MEDIA_ENC_A_GPIO=-1` | 暂不使用（WebUI 操作） |
-| -1 | 旋钮编码器 B | 禁用 | `CONFIG_MEDIA_ENC_B_GPIO=-1` | 同上 |
-| -1 | 旋钮编码器按键 S | 禁用 | `CONFIG_MEDIA_ENC_S_GPIO=-1` | 同上 |
-| 19 | WS2812 状态灯（单颗） | RMT 输出 | `CONFIG_USBPODS_LED_GPIO=19` | 启动日志正常 |
+| 38 | 旋钮编码器 A | PCNT 输入 | `CONFIG_MEDIA_ENC_A_GPIO=38` | 新固件默认启用，外接编码器后待测 |
+| 39 | 旋钮编码器 B | PCNT 输入 | `CONFIG_MEDIA_ENC_B_GPIO=39` | 同上 |
+| 40 | 旋钮编码器按键 S | 输入（低有效） | `CONFIG_MEDIA_ENC_S_GPIO=40` | 同上 |
+| 19 | WS2812 状态灯（单颗，当前开发板）；副机规划 AMOLED_EN→BV6820A | RMT 输出 | `CONFIG_USBPODS_LED_GPIO=19` | 启动日志正常 |
 | 20 | SDMMC slot0 D0 | 双向（固定 IOMUX） | `sd_card.c` | 卡未确认插入，挂载超时 |
 | 21 | SDMMC slot0 D1 | 双向（固定 IOMUX） | `sd_card.c` | 同上 |
 | 22 | SDMMC slot0 D2 | 双向（固定 IOMUX） | `sd_card.c` | 同上 |
 | 23 | SDMMC slot0 D3 | 双向（固定 IOMUX） | `sd_card.c` | 同上 |
 | 24 | SDMMC slot0 CLK | 输出（固定 IOMUX） | `sd_card.c` | 同上 |
 | 25 | SDMMC slot0 CMD | 双向（固定 IOMUX） | `sd_card.c` | 同上 |
-| 33 / 34 | FUSB 专用 USB Serial/JTAG 焊盘 | 调试/烧录/日志 | 不由 GPIO 配置 | FUSB 烧录、日志正常 |
+| 33 / 34 | FUSB 专用 USB Serial/JTAG 焊盘（副机规划：拉到 FUSB USB-C） | 调试/烧录/日志 | 不由 GPIO 配置 | 当前开发板 FUSB 烧录、日志正常 |
+| 58 / 59 | UART0 TX/RX（副机规划：原 CH343P 已删除，空闲/测试点） | — | 当前开发板 UART0 默认控制台脚 | 当前开发板未接 CH343P |
 | 模块 40/41（HUSB） | 产品 USB_DP/DM | High-Speed USB OTG | TinyUSB UAC2+CDC+HID | 枚举正常 |
 | 61 | BOOT 键 | 下载 strap | 不由代码占用 | 系统启动正常 |
 
@@ -72,9 +77,14 @@
 
 - SD 卡由开发板 3.3 V 供电，SD pad 使用片上 LDO channel 1 输出 1.8 V；开发板没有 CD/WP 引脚。
 - I2S0 默认角色为 **slave**（由外部设备提供 BCLK/WS），也可以运行时切换 master：`i2s in role master|slave`。
-- I2S1 固定为 master，用于有线输出。
-- 引脚已按 `docs/companion-board-plan.md` / `docs/pinout.html` 重分配：SD 20–25；外部扩展连续集中在 GPIO46–57：TCA9555 46/47/48（SDA/SCL/INT）、I2S0 输入 49/50/51、UART1 52/53、I2S1 输出 54/55/56、背光 PWM 57；电池 ADC 42；开发板 GPIO46–57 在 U5（未焊接）/DVP 区域，需焊接 U5 或引线
-- 规划中剩余安全空闲脚仅 GPIO5；未分配 IO2/3/12/16/17/18 等开发板排针脚；IO58/59 是 UART0 默认控制台脚；IO36–40、IO60/61 涉及 strap
+- I2S1 当前开发板测试固件为 master（接 CS4344）；Rev B 副机规划为 slave（BCLK/WS 来自 CS43131）。
+- 引脚已按 `docs/companion-board-plan.md` / `docs/pinout.html` / `docs/screen-subsystem-schematic.md` 重分配：
+  - QSPI AMOLED（450×600 RGB888，RM690B0）：GPIO8=CSX、GPIO9=SCLK、GPIO10–13=D0–D3、GPIO14=RESX、GPIO15=TE、GPIO19=AMOLED_EN；无背光 PWM
+  - 三路 I2C：I2C0 GTW623 触摸独占 GPIO16/17/18（紧邻 QSPI 屏幕）；I2C1 TCA9555 独占 GPIO46/47/48；LP_I2C0 MPU6050 + CS43131 共用 GPIO2/3 + MPU INT4（RTCIO；CS43131 默认 MCU I2C 配置，RST/INT=TCA P13/P14）
+  - 编码器直连 GPIO38/39/40（PCNT + 按键），不再走 TCA9555
+  - TCA9555（16-bit，0x20）46/47/48（SDA/SCL/INT），P00–P07/P10–P17 全部用满；I2S0 输入 49/50/51、UART1 52/53、Rev B 规划 I2S1 54/55/56（I2S1 从机 ↔ CS43131）、GPIO57 空闲/SWIRE 预留；电池 ADC 42；开发板 GPIO46–57 在 U5（未焊接）/DVP 区域，需焊接 U5 或引线。**当前无屏测试固件** 临时把 I2S1 输出改到 GPIO43/44/45（均 <47）用于杜邦线接 CS4344，MCLK=GPIO35；正式副机板再改回 54/55/56（menuconfig 或 sdkconfig.defaults.local 修改 `CONFIG_MEDIA_I2S_OUT_*`）。
+- 规划中：GPIO33/34 为 FUSB 专用焊盘（USB Serial/JTAG → USB-C）；GPIO35 为 I2S1 MCLK（测试默认启用）；GPIO43/44/45 当前测试固件临时用于 I2S1 输出（正式规划为备用）；安全空闲脚为 GPIO5/57/58/59（GPIO36/37/60 为 strap，其中 GPIO37 必须 10k 上拉保持高选 FUSB，不作普通安全余量）；IO61 BOOT
+- 副机 I2C 诊断固件：`user/src/device/periph/i2c_buses.[ch]`（三路懒初始化：bus0 touch I2C0 16/17/18；bus1 TCA9555 I2C1 47/46/48；bus2 LP_I2C0 2/3/4）与控制台 `i2c` 命令（`scan`/`get`/`set`）已加入并可构建；`i2s out` 新增可选 MCLK（默认 GPIO35）
 - 旧 USBPods 板使用的第二个 LED 脚 GPIO37 本板不驱动（`CONFIG_USBPODS_LED_GPIO_ALT=-1`）。
 
 ## 4. 已实现的功能模块
@@ -288,12 +298,38 @@ idf.py -p /dev/serial/by-id/usb-Espressif_USB_JTAG_serial_debug_unit_*-if00 flas
   - BT 输出节拍增加约 25 ms 预填提前量（仅蓝牙 sink），吸收 SD 读取/解码抖动；
   - AAC-ELD 编码批处理超时 25→60 ms，不再因 25 ms 抖动提前发 2AU 包；编码任务优先级 6→8；保持 3 AU/包。
   - 验证：M4A/96k FLAC 长播统计 p2(AU 包) 由 1–16/100 降到 0/100，`push_drops=0`、`send_fails=0`，文件 30s 完整播完。
-- **引脚分组（连续 GPIO46–57）**：为便于外部接线，全部外部扩展聚合在 U5 的连续 12 脚 GPIO46–57：
-  - TCA9555：I2C1 SDA=GPIO46、SCL=GPIO47、INT=GPIO48
+- **引脚分组（连续 GPIO46–57 + QSPI AMOLED）**：外部低速/音频扩展聚合在 U5 的连续 12 脚 GPIO46–57，屏幕改 QSPI 4-lane：
+  - QSPI AMOLED：CSX=GPIO8、SCLK=GPIO9、D0–D3=GPIO10–13（SPI2_HOST GPIO matrix）；RESX=GPIO14、TE=GPIO15、AMOLED_EN=GPIO19；IM[1:0]=10
+  - 触摸 GTW623 专用 I2C0：SCL=GPIO16、SDA=GPIO17、INT=GPIO18（紧邻 QSPI 屏幕）
+  - MPU6050 + CS43131 共用 LP_I2C0：SCL=GPIO2、SDA=GPIO3、MPU INT=GPIO4（RTCIO，`LP_I2C_NUM_0`；CS43131 RST/INT=TCA P13/P14）
+  - 编码器直连：A=GPIO38、B=GPIO39、S=GPIO40（PCNT + 按键）
+  - TCA9555（16-bit 0x20）专用 I2C1：SDA=GPIO46、SCL=GPIO47、INT=GPIO48；P00–P07/P10–P17 全部用满
   - I2S0 输入：BCLK=GPIO49、WS=GPIO50、DIN=GPIO51
   - UART1：TX=GPIO52、RX=GPIO53
-  - I2S1 输出：BCLK=GPIO54、WS=GPIO55、DOUT=GPIO56
-  - 背光 PWM=GPIO57（副机）；电池 ADC=GPIO42（ADC1_CH0，副机）
-  - TCA9555+I2S0 连续占用 GPIO46–51；`Kconfig`/`sdkconfig.defaults`/WebUI 提示/`docs/pinout.html`/`docs/companion-board-plan.md` 已同步更新。
+  - I2S1（Rev B 正式，从机 ↔ CS43131）：BCLK=GPIO54、WS=GPIO55、DOUT=GPIO56；**当前无屏测试固件临时配置**：BCLK=GPIO43、WS=GPIO44、DOUT=GPIO45、MCLK=GPIO35（均 <47，杜邦线接 CS4344）
+  - GPIO57 空闲/BV6820A SWIRE 0Ω(DNP) 预留；电池 ADC=GPIO42（ADC1_CH0）
+  - USB：FUSB 使用 GPIO33/34（USB1P1_DN/DP 焊盘）→ FUSB USB-C（USB Serial/JTAG）；HUSB 专用 40/41 → USB-C；删除 UART0 + CH343P，GPIO58/59 释放为空闲/测试点；GPIO37 上拉保持高选 FUSB
+  - `docs/pinout.html` / `docs/companion-board-plan.md` / `docs/screen-subsystem-schematic.md` 已同步；固件 Kconfig 当前默认 I2S1=43/44/45 + MCLK=35（测试）、编码器=38/39/40，副机 Rev B 再切回 54/55/56（触摸 I2C0 固定 16/17/18）。
 
-- **引脚复核**：GPIO46–57 无 strapping 脚、无 LCD IOMUX（43–45）/SD（20–25）/Flash（26–32）/RTC（0/1）冲突；GPIO47 已从固定脚表修正为矩阵脚；GPIO54–57 为原 pad JTAG（MTDO/MTCK/MTDI/MTMS），本方案使用 FUSB USB Serial/JTAG，需保持 USB2JTAG strap（GPIO37 不拉低）后作为普通 GPIO/I2S1/PWM；TCA9555 的 I2C1（46/47）与外设 INT（48）需 3.3 V 上拉；电池 ADC 使用 GPIO42（ADC1_CH0），分压须 ≤3.3 V。新引脚已完成驱动状态快速测试（I2S1 192k/24 测试音字节计数、I2S0 启停/读取、UART1 发送），实物波形/电平待接线验证。
+- **引脚复核**：QSPI GPIO8–13 走 SPI2 GPIO matrix（80 MHz 目标，首板实测）；GPIO46–57 无 strapping 脚、无 SD（20–25）/Flash（26–32）/RTC（0/1）冲突；GPIO47 已从固定脚表修正为矩阵脚；GPIO54–57 为原 pad JTAG（MTDO/MTCK/MTDI/MTMS），本方案使用 FUSB USB Serial/JTAG，需保持 USB2JTAG strap（GPIO37 不拉低）后作为普通 GPIO/I2S（GPIO57 预留 SWIRE）；三路 I2C 各自独立上拉：I2C0 触摸独占（GPIO16/17）、I2C1 TCA9555 独占（GPIO46/47）、LP_I2C0 MPU6050+CS43131 共用（GPIO2/3，RTCIO 仅 GPIO0–7 可用；CS43131 默认 MCU I2C 配置）；电池 ADC 使用 GPIO42（ADC1_CH0），分压须 ≤3.3 V。QSPI 屏直连 51-pin FPC、不使用转接板，单板尽量不跨板。当前开发板驱动快速测试（I2S1 192k/24 测试音字节计数、I2S0 启停/读取、UART1 发送）未变，实物波形/电平待接线验证。
+
+## 15. LDAC 内部 RAM 优化与 LHDC 可选编译（2026-12-19）
+
+- **问题定位**：LDAC 连接时 WebUI 的「内部 RAM 余量」（最大连续块）只剩 36 KiB；实测 `sram_free=113,575`、`sram_largest=36,864`、`sram_heap_total=378,655`、`sram_static=82,224`。主要原因是 LDAC PCM slot arena 使用 96 个 128-sample/24-bit slot（`96×128×2×3 = 73,728 B` 内部 heap），而流运行时只需约 2–3 个 ready slot。LHDC 的 Rust 热路径另有约 24.6 KiB 常驻 IRAM（`.iram1.lhdc`）。
+- **LDAC slot 收缩**：`AUDIO_SLOT_COUNT_LDAC` 96→32（24,576 B；96k 下约 43 ms、48k 下约 85 ms 缓冲，与 SBC/AAC 同级），`SLOT_MAX_COUNT` 96→48（`SLOT_ARENA_MAX_BYTES` 仍保留 80 KiB 供 LHDC 96k 24×480×6B=69,120 B）。实测 LDAC 48k/24 连接空闲：`sram_free=166,371`、`sram_largest=100,352`、`slot_arena=24,576`；播放 96k/24 WAV→LDAC 48k/24：`push_drops=0`、`send_fails=0`、`slot_ready=0–1`、无解码错误。
+- **LHDC 编译开关**：新增 `CONFIG_USBPODS_ENABLE_LHDC`（`main/Kconfig.projbuild` → `USBPods Features`，**默认 n**）。切换无需修改源码：`idf.py menuconfig` 勾选/取消，或在 git-ignored 的 `sdkconfig.defaults.local` 写 `CONFIG_USBPODS_ENABLE_LHDC=y` 后重新构建。
+  - 关闭时：`user/components/lhdc/CMakeLists.txt` 不注册源码、不构建 Rust `liblhdcv5.a`；`user/src/device/CMakeLists.txt` 排除 `codec_lhdc.c`、改链接 `codec_lhdc_stub.c`，且不定义 `HAVE_LHDC`；console 命令 `lhdc ...` / `slotcfg ... lhdc*` / `codec lhdc on|off` 返回 `ERR lhdc disabled in build`；固件 `status:` 上报 `lhdc_avail=0`，`SLOT caps` / `SLOTCFG codecs` 过滤掉 LHDC；WebUI/TUI 根据 `features.lhdc=false` 自动隐藏 LHDC 行与格式项（旧固件无该字段时保持兼容显示）。
+  - 开启时：恢复编译 Rust LHDC + `codec_lhdc.c`，`status:` 报 `lhdc_avail=1`，WebUI/TUI 恢复 LHDC 控制；两种配置均已完整构建通过。
+  - 资源对比（同源码、同优化选项）：关闭 LHDC 后 `.iram0.text` 125,090→100,454 B（−24,636 B），`.dram0.data` 17,144→15,376 B，`.dram0.bss` 64,920→63,544 B（静态内部 RAM 共 −27,780 B），`.flash.text`+`.flash.rodata` 共 −56,230 B，固件 bin 大小 0x2253f0→0x211110（−82,656 B，约 −80.7 KiB）。
+- **最终验证（LDAC slot 收缩 + LHDC 关闭）**：烧录后 LDAC 自动重连；空闲 `sram_free=194,335` / `sram_largest=129,024` / `sram_min=162,224` / `slot_arena=24,576` / `sram_heap_total=406,655`；播放 96k/24 WAV→LDAC 48k/24 期间 `sram_free≈192,363` / `sram_largest=126,976`、`push_drops=0`、`send_fails=0`、`player` 帧计数连续无错误；WebUI `features.lhdc=false`、`cfg.codecs=LDAC,AAC-ELD,AAC,SBC`。主机测试 21 项 + `test_media_core.py` 2 项通过，WebUI `node --check` / Python `py_compile` 通过。
+
+## 16. SD 卡播放卡顿修复：媒体文件 16 KiB 缓冲 IO（2026-12-19）
+
+- **现象**：SD 卡音乐（WAV/FLAC 等）播放持续顿卡，日志无错误；96k/24 WAV→LDAC 96k/24 实测媒体任务占 CPU0 70–95%，BT `tx_pkts` 从 188/s 降到 133–140/s，甚至偶发 A2DP 槽位积压但 `push_drops` 维持 0（数据被无声拖慢/断续）。
+- **定位**：临时在 `media_player` 循环打点（验证后已移除）显示每次读取 240 帧 WAV 平均耗时 **3,187 µs**，而 96k 下每块实时预算只有 2,500 µs；`media_decoder` 走 picolibc 默认 stdio 缓冲，而本工具链 `BUFSIZ=128` 字节，一次 1440 B 的 `fread` 被拆成大量 VFS→FatFS→SD 单扇区事务（每扇区约 1 ms，且反复 malloc/DMA bounce）；M4A 还按每个 AAC frame 做 `fseek+fread`。
+- **修复**：
+  - 新增 `user/src/device/audio/media_io.[ch]`：为每个 SD 媒体文件 `fopen` 后配置 **16 KiB** 内部 DMA 对齐 stdio 缓冲（`heap_caps_aligned_alloc(4, 16384, INTERNAL|DMA|8BIT)`，失败回退内部/PSRAM 对齐缓冲），用 `setvbuf(..., _IOFBF, ...)`；提供统一的 `media_io_open/read/seek/tell/close`。
+  - `media_decoder.c`：WAV/FLAC/MP3 改用 dr_libs 的自定义回调接入 `media_io`（不再用默认 `drwav_init_file`/`drflac_open_file`/`drmp3_init_file`），ADTS AAC 改用 `media_io_read`。
+  - `media_m4a.c`：改用 `media_io`，并在 `media_m4a_read_frame` 中比较 `media_io_tell` 与 `cur_offset`，连续样本不再每帧 `fseek`，让 16 KiB 缓冲顺序命中。
+  - `media_io.c` 已加入 `device` 组件 GLOB；新增文件后本地开发需 `idf.py reconfigure`。
+- **验证**：96k/24 WAV → LDAC 96k/24 完整 30 s 播放（2,880,000 帧）：媒体任务读取均值 **399 µs/块**（原 3,187 µs），CPU0 降到 19–37%，BT `tx_pkts` 稳定 187–188/s，`push_drops=0`、`send_fails=0`，trace 无 `SLOT_DROP`/`SEND_FAIL`；96k FLAC CPU0 27%，无错误；44.1k WAV/FLAC/MP3/M4A → 有线 I2S1 全部 `errors=0`/`i2s_err=0`，30 s M4A 完整播放（30.07 s 音频）；16 KiB 缓冲分配期间 `sram_largest=110,592 B`（播放结束释放回 129,024 B），仍远高于 65 KiB。主机测试 23 项（含 M4A/媒体核心 C 测试）通过。

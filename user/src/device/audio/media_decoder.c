@@ -11,6 +11,7 @@
 #include <string.h>
 
 #include "device/audio/aac_decoder.h"
+#include "device/audio/media_io.h"
 #include "device/audio/media_m4a.h"
 #include "esp_heap_caps.h"
 #include "esp_log.h"
@@ -28,13 +29,13 @@ static const char *TAG = "media_decoder";
 
 struct media_decoder {
     media_fmt_t fmt;
+    media_io_t  io;
     uint32_t    sample_rate;
     uint8_t     channels;
     uint8_t     bits_per_sample;
     uint64_t    total_frames;
     union {
         struct {
-            FILE         *file;
             aac_decoder_t *dec;
             uint8_t      *in_buf;
             size_t        in_len;
@@ -67,6 +68,68 @@ static void *dec_calloc(size_t n, size_t size)
         p = calloc(n, size);
     }
     return p;
+}
+
+static size_t io_read_cb(void *user, void *out, size_t bytes)
+{
+    return media_io_read((media_io_t *)user, out, bytes);
+}
+
+static int io_whence(int origin)
+{
+    /* DRWAV/DRFLAC/DRMP3 seek origin enums share SET=0, CUR=1, END=2. */
+    return (origin == 1) ? SEEK_CUR : ((origin == 2) ? SEEK_END : SEEK_SET);
+}
+
+static size_t wav_read_cb(void *user, void *out, size_t bytes)
+{
+    return io_read_cb(user, out, bytes);
+}
+static drwav_bool32 wav_seek_cb(void *user, int offset, drwav_seek_origin origin)
+{
+    return media_io_seek((media_io_t *)user, offset, io_whence((int)origin))
+               ? DRWAV_TRUE : DRWAV_FALSE;
+}
+static drwav_bool32 wav_tell_cb(void *user, drwav_int64 *cursor)
+{
+    const int64_t pos = media_io_tell((media_io_t *)user);
+    if (pos < 0) return DRWAV_FALSE;
+    *cursor = (drwav_int64)pos;
+    return DRWAV_TRUE;
+}
+
+static size_t flac_read_cb(void *user, void *out, size_t bytes)
+{
+    return io_read_cb(user, out, bytes);
+}
+static drflac_bool32 flac_seek_cb(void *user, int offset, drflac_seek_origin origin)
+{
+    return media_io_seek((media_io_t *)user, offset, io_whence((int)origin))
+               ? DRFLAC_TRUE : DRFLAC_FALSE;
+}
+static drflac_bool32 flac_tell_cb(void *user, drflac_int64 *cursor)
+{
+    const int64_t pos = media_io_tell((media_io_t *)user);
+    if (pos < 0) return DRFLAC_FALSE;
+    *cursor = (drflac_int64)pos;
+    return DRFLAC_TRUE;
+}
+
+static size_t mp3_read_cb(void *user, void *out, size_t bytes)
+{
+    return io_read_cb(user, out, bytes);
+}
+static drmp3_bool32 mp3_seek_cb(void *user, int offset, drmp3_seek_origin origin)
+{
+    return media_io_seek((media_io_t *)user, offset, io_whence((int)origin))
+               ? DRMP3_TRUE : DRMP3_FALSE;
+}
+static drmp3_bool32 mp3_tell_cb(void *user, drmp3_int64 *cursor)
+{
+    const int64_t pos = media_io_tell((media_io_t *)user);
+    if (pos < 0) return DRMP3_FALSE;
+    *cursor = (drmp3_int64)pos;
+    return DRMP3_TRUE;
 }
 
 const char *media_format_name(media_fmt_t fmt)
@@ -137,8 +200,7 @@ media_decoder_t *media_decoder_open(const char *path, media_fmt_t fmt)
 
     switch (fmt) {
         case MEDIA_FMT_AAC_ADTS: {
-            dec->u.aac.file = fopen(path, "rb");
-            if (dec->u.aac.file == NULL) {
+            if (!media_io_open(&dec->io, path)) {
                 ESP_LOGE(TAG, "open failed: %s", path);
                 break;
             }
@@ -150,7 +212,7 @@ media_decoder_t *media_decoder_open(const char *path, media_fmt_t fmt)
                 aac_decoder_close(dec->u.aac.dec);
                 free(dec->u.aac.in_buf);
                 free(dec->u.aac.pcm);
-                fclose(dec->u.aac.file);
+                media_io_close(&dec->io);
                 break;
             }
             dec->channels = 2U;
@@ -192,13 +254,20 @@ media_decoder_t *media_decoder_open(const char *path, media_fmt_t fmt)
             return dec;
         }
         case MEDIA_FMT_WAV: {
-            if (!drwav_init_file(&dec->u.wav, path, NULL)) {
+            if (!media_io_open(&dec->io, path)) {
                 ESP_LOGE(TAG, "WAV open failed: %s", path);
+                break;
+            }
+            if (!drwav_init(&dec->u.wav, wav_read_cb, wav_seek_cb, wav_tell_cb,
+                            &dec->io, NULL)) {
+                ESP_LOGE(TAG, "WAV init failed: %s", path);
+                media_io_close(&dec->io);
                 break;
             }
             if (dec->u.wav.channels != 1U && dec->u.wav.channels != 2U) {
                 ESP_LOGE(TAG, "WAV unsupported channels: %u", (unsigned)dec->u.wav.channels);
                 drwav_uninit(&dec->u.wav);
+                media_io_close(&dec->io);
                 break;
             }
             dec->sample_rate = dec->u.wav.sampleRate;
@@ -208,14 +277,21 @@ media_decoder_t *media_decoder_open(const char *path, media_fmt_t fmt)
             return dec;
         }
         case MEDIA_FMT_FLAC: {
-            dec->u.flac = drflac_open_file(path, NULL);
-            if (dec->u.flac == NULL) {
+            if (!media_io_open(&dec->io, path)) {
                 ESP_LOGE(TAG, "FLAC open failed: %s", path);
+                break;
+            }
+            dec->u.flac = drflac_open(flac_read_cb, flac_seek_cb, flac_tell_cb,
+                                      &dec->io, NULL);
+            if (dec->u.flac == NULL) {
+                ESP_LOGE(TAG, "FLAC init failed: %s", path);
+                media_io_close(&dec->io);
                 break;
             }
             if (dec->u.flac->channels != 1U && dec->u.flac->channels != 2U) {
                 ESP_LOGE(TAG, "FLAC unsupported channels: %u", (unsigned)dec->u.flac->channels);
                 drflac_close(dec->u.flac);
+                media_io_close(&dec->io);
                 break;
             }
             dec->sample_rate = dec->u.flac->sampleRate;
@@ -225,19 +301,27 @@ media_decoder_t *media_decoder_open(const char *path, media_fmt_t fmt)
             return dec;
         }
         case MEDIA_FMT_MP3: {
-            dec->u.mp3 = (drmp3 *)dec_calloc(1U, sizeof(drmp3));
-            if (dec->u.mp3 == NULL) {
+            if (!media_io_open(&dec->io, path)) {
+                ESP_LOGE(TAG, "MP3 open failed: %s", path);
                 break;
             }
-            if (!drmp3_init_file(dec->u.mp3, path, NULL)) {
-                ESP_LOGE(TAG, "MP3 open failed: %s", path);
+            dec->u.mp3 = (drmp3 *)dec_calloc(1U, sizeof(drmp3));
+            if (dec->u.mp3 == NULL) {
+                media_io_close(&dec->io);
+                break;
+            }
+            if (!drmp3_init(dec->u.mp3, mp3_read_cb, mp3_seek_cb, mp3_tell_cb,
+                            NULL, &dec->io, NULL)) {
+                ESP_LOGE(TAG, "MP3 init failed: %s", path);
                 free(dec->u.mp3);
+                media_io_close(&dec->io);
                 break;
             }
             if (dec->u.mp3->channels != 1U && dec->u.mp3->channels != 2U) {
                 ESP_LOGE(TAG, "MP3 unsupported channels: %u", (unsigned)dec->u.mp3->channels);
                 drmp3_uninit(dec->u.mp3);
                 free(dec->u.mp3);
+                media_io_close(&dec->io);
                 break;
             }
             dec->sample_rate = dec->u.mp3->sampleRate;
@@ -264,9 +348,7 @@ void media_decoder_close(media_decoder_t *dec)
             if (dec->u.aac.dec != NULL) {
                 aac_decoder_close(dec->u.aac.dec);
             }
-            if (dec->u.aac.file != NULL) {
-                fclose(dec->u.aac.file);
-            }
+            media_io_close(&dec->io);
             free(dec->u.aac.in_buf);
             free(dec->u.aac.pcm);
             break;
@@ -282,17 +364,20 @@ void media_decoder_close(media_decoder_t *dec)
             break;
         case MEDIA_FMT_WAV:
             drwav_uninit(&dec->u.wav);
+            media_io_close(&dec->io);
             break;
         case MEDIA_FMT_FLAC:
             if (dec->u.flac != NULL) {
                 drflac_close(dec->u.flac);
             }
+            media_io_close(&dec->io);
             break;
         case MEDIA_FMT_MP3:
             if (dec->u.mp3 != NULL) {
                 drmp3_uninit(dec->u.mp3);
                 free(dec->u.mp3);
             }
+            media_io_close(&dec->io);
             break;
         default:
             break;
@@ -371,8 +456,8 @@ static int read_aac_s32(media_decoder_t *dec, int32_t *out, size_t max_frames,
     }
     for (uint32_t guard = 0U; guard < 64U; ++guard) {
         if (dec->u.aac.in_len == 0U && !dec->u.aac.eof) {
-            const size_t got = fread(dec->u.aac.in_buf, 1U, AAC_IN_BUF_SIZE,
-                                     dec->u.aac.file);
+            const size_t got = media_io_read(&dec->io, dec->u.aac.in_buf,
+                                             AAC_IN_BUF_SIZE);
             if (got > 0U) {
                 dec->u.aac.in_len = got;
             } else {

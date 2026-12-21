@@ -67,7 +67,7 @@ LDAC_BITS_MODES = ("auto", 16, 24)
 LHDC_HZ_MODES = ("auto", 44100, 48000, 96000)
 LHDC_BITS_MODES = ("auto", 16, 24)
 TX_MODES = ("auto", 4, 8, 12, 14, 18)
-HOST_RATES = (44100, 48000, 88200, 96000)
+HOST_RATES = (44100, 48000, 88200, 96000, 176400, 192000)
 
 
 # --------------------------------------------------------------------------
@@ -122,6 +122,7 @@ class App:
         self.host_vol_poll_at = 0.0
 
         self.tx_mode: str | int = "auto"   # current ACL power, from metrics
+        self.lhdc_available = True
         self.slot_cfg = {"codec_dis": 0, "ldac": 660, "lhdc": "auto",
                          "ldac_hz": "auto", "ldac_bits": "auto",
                          "lhdc_hz": "auto", "lhdc_bits": "auto", "tx": 18}
@@ -485,7 +486,7 @@ class App:
         self.last_usbreq = (rate, bits)
         self.last_usbreq_at = now
         self.host_apply_attempts += 1
-        self.log(f"耳机需要 USB {_khz(rate)}/{bits}bit，请求电脑重采样")
+        self.log(f"请求主机 USB {_khz(rate)}/{bits}bit（电脑重采样到该格式）")
         # 主机 PipeWire 负责采样率/位深切换；固件只对同采样率 16-bit
         # 主机 PCM 做位深左对齐扩展兜底。子进程放到后台线程，避免 curses
         # 主循环在 pw-dump/pw-cli 超时（最长数秒）期间卡住按键和刷新。
@@ -631,6 +632,8 @@ class App:
             self.stream = int(kv.get("stream", "0"))
         except ValueError:
             pass
+        if "lhdc_avail" in kv:
+            self.lhdc_available = kv.get("lhdc_avail") == "1"
         self.link_state = "connected" if self.connected else "idle"
         for n, slot in self.slots.items():
             slot["cur"] = n == self.cur_slot
@@ -752,6 +755,8 @@ class App:
     def codec_supported(self, name: str) -> bool:
         if name == "SBC":
             return True
+        if name == "LHDC" and not self.lhdc_available:
+            return False
         caps = self.slot_caps()
         return not caps or name in caps
 

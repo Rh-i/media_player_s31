@@ -16,12 +16,12 @@ static const char *TAG = "a2dp_slots";
 
 /* ==================== PCM slot 池 ==================== */
 
-/* 上限 80 KiB：兼容 LDAC 96×128×6B（73,728 B）、LHDC 96k/24
-   24×480×6B（69,120 B）等缓冲。实际缓冲按当前 codec 的 stride×slot 数
-   从内部 heap 分配，AAC-ELD 仅需 11.5 KiB、SBC 8 KiB；ACL 断开后释放，
-   USB ISR 访问的仍是内部 SRAM，拷贝路径与性能不变。 */
+/* 上限 80 KiB：LHDC 96k/24 的 24×480×6B 或 48k/24 的 48×240×6B 均需
+   69,120 B，是当前最大的 slot 配置；LDAC 32×128×6B 只需 24,576 B，
+   AAC-ELD 11.5 KiB、SBC 8 KiB。实际缓冲按当前 codec 的 stride×slot 数
+   从内部 heap 分配（USB ISR 访问的仍是内部 SRAM）；ACL 断开后释放。 */
 #define SLOT_ARENA_MAX_BYTES 81920U
-#define SLOT_MAX_COUNT       96U     /* 最多 96 个 slot（LDAC 当前配置） */
+#define SLOT_MAX_COUNT       48U     /* 最多 48 个 slot（LHDC 48k 当前配置） */
 
 static uint8_t          *s_slot_buf;
 static uint32_t          s_slot_buf_cap;

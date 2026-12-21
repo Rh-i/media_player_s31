@@ -4,7 +4,7 @@
  *
  * 单配置，接口顺序：AC(0) / AS(1) / CDC 通信(2) / CDC 数据(3) / HID(4)。
  * 端点映射：
- *   0x01 OUT ISO  音频 PCM（96 kHz / 24 bit / 2 ch；HS 612 B / bInterval=1）
+ *   0x01 OUT ISO  音频 PCM（HS 最高 192 kHz / 24 bit / 2 ch；FS 最高 96 kHz；最大包 612 B / bInterval=1）
  *   0x83 IN  INT  音频音量/静音状态
  *   0x84 IN  INT  CDC 通知
  *   0x85 IN  BULK CDC 数据

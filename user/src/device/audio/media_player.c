@@ -29,7 +29,9 @@
 #include "esp_log.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
+#include "freertos/idf_additions.h"
 #include "freertos/queue.h"
+#include "freertos/stream_buffer.h"
 #include "freertos/task.h"
 
 static const char *TAG = "media_player";
@@ -38,6 +40,13 @@ static const char *TAG = "media_player";
 #define MEDIA_OUT_CAP_FRAMES 512U
 #define MEDIA_I2S_TIMEOUT_MS 500U
 #define MEDIA_CMD_QUEUE_DEPTH 4U
+
+/* 有线输出解耦环：SD 解码（尤其 24-bit FLAC 整帧解码可达数十毫秒）
+ * 与 I2S1 实时写出分离，环放在 PSRAM，避免解码突发导致 DMA 欠载。 */
+#define WIRED_RING_BYTES      (512U * 1024U)
+#define WIRED_CHUNK_FRAMES    240U
+#define WIRED_WRITE_TIMEOUT_MS 50U
+#define WIRED_WRITER_STACK    4096U
 
 typedef struct {
     uint8_t op;
@@ -53,6 +62,7 @@ static _Atomic bool        s_active;
 static _Atomic bool        s_stop_req;
 static portMUX_TYPE        s_stats_mux = portMUX_INITIALIZER_UNLOCKED;
 static media_player_stats_t s_stats;
+static StreamBufferHandle_t s_wired_sb;
 
 typedef struct {
     bool     started;
@@ -103,6 +113,159 @@ static void media_pace_set_lead(media_pace_t *p, int64_t lead_us)
     }
     memset(p, 0, sizeof(*p));
     p->lead_us = lead_us;
+}
+
+typedef struct {
+    StreamBufferHandle_t sb;
+    TaskHandle_t         task;
+    uint8_t              bits;
+    size_t               frame_bytes;
+    size_t               chunk_bytes;
+    uint8_t              buf[WIRED_CHUNK_FRAMES * 6U];
+    _Atomic bool         abort;
+    _Atomic bool         eof;
+    _Atomic bool         done;
+    _Atomic bool         failed;
+    _Atomic uint32_t     written_frames;
+    bool                 active;
+} wired_writer_ctx_t;
+
+static void wired_ring_ensure(void)
+{
+    if (s_wired_sb != NULL) {
+        return;
+    }
+    s_wired_sb = xStreamBufferCreateWithCaps(WIRED_RING_BYTES, 1U,
+                                             MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    if (s_wired_sb == NULL) {
+        ESP_LOGW(TAG, "wired PCM ring alloc failed; using synchronous I2S writes");
+    }
+}
+
+static void wired_writer_task(void *arg)
+{
+    wired_writer_ctx_t *ctx = (wired_writer_ctx_t *)arg;
+    size_t have = 0U;
+
+    while (!atomic_load(&ctx->abort)) {
+        const bool eof = atomic_load(&ctx->eof);
+        if (eof && have < ctx->frame_bytes && xStreamBufferIsEmpty(ctx->sb)) {
+            break;
+        }
+        const TickType_t wait = eof ? pdMS_TO_TICKS(5) : pdMS_TO_TICKS(20);
+        const size_t want = ctx->chunk_bytes - have;
+        const size_t got = xStreamBufferReceive(ctx->sb, ctx->buf + have,
+                                                want, wait);
+        have += got;
+        if (atomic_load(&ctx->abort)) {
+            break;
+        }
+        if (have < ctx->frame_bytes) {
+            if (eof && xStreamBufferIsEmpty(ctx->sb)) {
+                break;
+            }
+            continue;
+        }
+        if (got > 0U && have < ctx->chunk_bytes && !eof) {
+            /* 环里数据暂时不足一个完整块时继续等下一批，避免拆成过小块。 */
+            continue;
+        }
+        size_t frames = have / ctx->frame_bytes;
+        if (frames > WIRED_CHUNK_FRAMES) {
+            frames = WIRED_CHUNK_FRAMES;
+        }
+        if (frames == 0U) {
+            continue;
+        }
+        bool ok;
+        if (ctx->bits == 24U) {
+            ok = i2s_out_write_s24(ctx->buf, frames, WIRED_WRITE_TIMEOUT_MS);
+        } else {
+            ok = i2s_out_write_s16((const int16_t *)(const void *)ctx->buf,
+                                   frames, WIRED_WRITE_TIMEOUT_MS);
+        }
+        if (!ok) {
+            atomic_store(&ctx->failed, true);
+            break;
+        }
+        atomic_fetch_add(&ctx->written_frames, (uint32_t)frames);
+        const size_t used = frames * ctx->frame_bytes;
+        if (used < have) {
+            memmove(ctx->buf, ctx->buf + used, have - used);
+        }
+        have -= used;
+    }
+    atomic_store(&ctx->done, true);
+    vTaskDelete(NULL);
+}
+
+static bool wired_writer_start(wired_writer_ctx_t *ctx, uint8_t bits)
+{
+    wired_ring_ensure();
+    if (s_wired_sb == NULL) {
+        return false;
+    }
+    memset(ctx, 0, sizeof(*ctx));
+    ctx->sb = s_wired_sb;
+    ctx->bits = bits;
+    ctx->frame_bytes = (bits == 24U) ? 6U : 4U;
+    ctx->chunk_bytes = ctx->frame_bytes * WIRED_CHUNK_FRAMES;
+    (void)xStreamBufferReset(s_wired_sb);
+    if (xTaskCreatePinnedToCore(wired_writer_task, "media_i2s",
+                                WIRED_WRITER_STACK, ctx, 4, &ctx->task, 1) != pdPASS) {
+        ESP_LOGW(TAG, "create wired writer task failed; using synchronous I2S writes");
+        ctx->task = NULL;
+        return false;
+    }
+    ctx->active = true;
+    return true;
+}
+
+static void wired_writer_stop(wired_writer_ctx_t *ctx, bool drain)
+{
+    if (ctx == NULL || !ctx->active) {
+        return;
+    }
+    if (drain) {
+        atomic_store(&ctx->eof, true);
+    } else {
+        atomic_store(&ctx->abort, true);
+    }
+    while (!atomic_load(&ctx->done)) {
+        if (drain && (atomic_load(&s_stop_req) ||
+                      audio_route_sink() != AUDIO_ROUTE_SINK_WIRED)) {
+            atomic_store(&ctx->abort, true);
+        }
+        vTaskDelay(pdMS_TO_TICKS(5));
+    }
+    ctx->active = false;
+}
+
+static bool wired_writer_push(wired_writer_ctx_t *ctx, const void *data,
+                              size_t frames, uint32_t gen_start)
+{
+    if (ctx == NULL || !ctx->active || data == NULL || frames == 0U) {
+        return false;
+    }
+    const uint8_t *src = (const uint8_t *)data;
+    const size_t total = frames * ctx->frame_bytes;
+    size_t off = 0U;
+    while (off < total) {
+        if (atomic_load(&ctx->abort) || atomic_load(&ctx->failed) ||
+            atomic_load(&s_stop_req) ||
+            audio_route_generation() != gen_start ||
+            audio_route_source() != AUDIO_ROUTE_SOURCE_SD ||
+            audio_route_sink() != AUDIO_ROUTE_SINK_WIRED) {
+            return false;
+        }
+        const size_t n = xStreamBufferSend(ctx->sb, src + off, total - off,
+                                           pdMS_TO_TICKS(20));
+        if (n == 0U) {
+            continue;
+        }
+        off += n;
+    }
+    return true;
 }
 
 static void stats_update(bool active, bool playing, bool i2s_running)
@@ -160,6 +323,7 @@ void media_player_init(void)
     if (s_cmd_q == NULL) {
         s_cmd_q = xQueueCreate(MEDIA_CMD_QUEUE_DEPTH, sizeof(media_player_cmd_t));
     }
+    wired_ring_ensure();
 }
 
 bool media_player_request_play(const char *path)
@@ -253,6 +417,9 @@ static void media_player_play_path(const char *path)
              (unsigned long)info.sample_rate, (unsigned)info.bits_per_sample);
     ULOG_LITE("MEDIA play %s (%s)\n", path, media_format_name(info.format));
 
+    wired_writer_ctx_t ws;
+    memset(&ws, 0, sizeof(ws));
+    bool stream_eof = false;
     bool i2s_started = false;
     uint32_t i2s_rate = 0U;
     uint32_t i2s_bits = 0U;
@@ -270,6 +437,7 @@ static void media_player_play_path(const char *path)
         const int rc = media_decoder_read_s32(dec, pcm_s32, MEDIA_CHUNK_FRAMES,
                                               &frames, &chunk_info);
         if (rc == 0) {
+            stream_eof = true;
             break;
         }
         if (rc < 0) {
@@ -282,6 +450,14 @@ static void media_player_play_path(const char *path)
         info = chunk_info;
 
         if (audio_route_generation() != gen_start || audio_route_source() != AUDIO_ROUTE_SOURCE_SD) {
+            if (ws.active) {
+                wired_writer_stop(&ws, false);
+            }
+            if (i2s_started) {
+                i2s_out_stop();
+                i2s_started = false;
+            }
+            pcm_resampler_reset(&wired_rs);
             continue;
         }
 
@@ -297,6 +473,9 @@ static void media_player_play_path(const char *path)
 
         if (sink == AUDIO_ROUTE_SINK_BT) {
             media_pace_set_lead(&pace, 25000);
+            if (ws.active) {
+                wired_writer_stop(&ws, false);
+            }
             if (i2s_started) {
                 i2s_out_stop();
                 i2s_started = false;
@@ -353,6 +532,9 @@ static void media_player_play_path(const char *path)
 
         if (!i2s_started || target_rate != i2s_rate || target_bits != i2s_bits) {
             if (i2s_started) {
+                if (ws.active) {
+                    wired_writer_stop(&ws, false);
+                }
                 i2s_out_stop();
                 i2s_started = false;
             }
@@ -361,6 +543,9 @@ static void media_player_play_path(const char *path)
                 i2s_rate = target_rate;
                 i2s_bits = target_bits;
                 pcm_resampler_reset(&wired_rs);
+                if (wired_writer_start(&ws, target_bits)) {
+                    /* 异步写出任务已接管 I2S1 写入。 */
+                }
             } else {
                 i2s_started = false;
                 ESP_LOGW(TAG, "i2s start failed at %lu Hz/%u-bit",
@@ -383,19 +568,35 @@ static void media_player_play_path(const char *path)
         if (audio_route_generation() != gen_start ||
             audio_route_source() != AUDIO_ROUTE_SOURCE_SD ||
             audio_route_sink() != AUDIO_ROUTE_SINK_WIRED) {
+            if (ws.active) {
+                wired_writer_stop(&ws, false);
+            }
+            if (i2s_started) {
+                i2s_out_stop();
+                i2s_started = false;
+            }
             pcm_resampler_reset(&wired_rs);
             continue;
         }
         if (i2s_started && out_frames > 0U) {
-            bool ok;
-            if (target_bits == 24U) {
-                ok = i2s_out_write_s24(out_buf, out_frames, MEDIA_I2S_TIMEOUT_MS);
+            bool ok = true;
+            if (ws.active) {
+                ok = wired_writer_push(&ws, out_buf, out_frames, gen_start);
             } else {
-                ok = i2s_out_write_s16((const int16_t *)(const void *)out_buf, out_frames,
-                                       MEDIA_I2S_TIMEOUT_MS);
+                if (target_bits == 24U) {
+                    ok = i2s_out_write_s24(out_buf, out_frames, MEDIA_I2S_TIMEOUT_MS);
+                } else {
+                    ok = i2s_out_write_s16((const int16_t *)(const void *)out_buf, out_frames,
+                                           MEDIA_I2S_TIMEOUT_MS);
+                }
             }
             if (!ok) {
-                stats_note_error(true);
+                if (ws.active) {
+                    if (atomic_load(&ws.failed)) {
+                        stats_note_error(true);
+                    }
+                    wired_writer_stop(&ws, false);
+                }
                 i2s_out_stop();
                 i2s_started = false;
             }
@@ -410,6 +611,13 @@ static void media_player_play_path(const char *path)
 
     if (rate_rejected) {
         ULOG_LITE("MEDIA source rate rejected: %lu\n", (unsigned long)info.sample_rate);
+    }
+    if (ws.active) {
+        const bool drain = stream_eof && !atomic_load(&s_stop_req);
+        wired_writer_stop(&ws, drain);
+        if (atomic_load(&ws.failed)) {
+            stats_note_error(true);
+        }
     }
     if (i2s_started) {
         i2s_out_stop();

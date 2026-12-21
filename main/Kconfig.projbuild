@@ -56,17 +56,31 @@ menu "USBPods S31 Board"
     config MEDIA_I2S_OUT_BCLK_GPIO
         int "I2S1 output BCLK GPIO (wired audio)"
         range 0 61
-        default 54
+        default 43
+        help
+            Dev-board bring-up default uses 43/44/45 (all below GPIO47)
+            for easy Dupont wiring to CS4344. Rev B companion board with
+            CS43131 can be set back to 54/55/56 in menuconfig.
 
     config MEDIA_I2S_OUT_WS_GPIO
         int "I2S1 output WS GPIO (wired audio)"
         range 0 61
-        default 55
+        default 44
 
     config MEDIA_I2S_OUT_DOUT_GPIO
         int "I2S1 output DOUT GPIO (wired audio)"
         range 0 61
-        default 56
+        default 45
+
+    config MEDIA_I2S_OUT_MCLK_GPIO
+        int "I2S1 output MCLK GPIO (optional, -1 disables)"
+        range -1 61
+        default 35
+        help
+            Optional MCLK output for an external I2S slave DAC such as CS4344
+            during dev-board bring-up. The Rev B companion board uses CS43131
+            as the I2S master (no MCU MCLK needed), so GPIO35 can stay
+            unconnected there. Set -1 to disable MCLK output.
 
     config MEDIA_UART_EXT_TX_GPIO
         int "UART1 external TX GPIO"
@@ -81,16 +95,87 @@ menu "USBPods S31 Board"
     config MEDIA_ENC_A_GPIO
         int "Rotary encoder A GPIO (PCNT, -1 disables)"
         range -1 61
-        default -1
+        default 38
 
     config MEDIA_ENC_B_GPIO
         int "Rotary encoder B GPIO (PCNT, -1 disables)"
         range -1 61
-        default -1
+        default 39
 
     config MEDIA_ENC_S_GPIO
         int "Rotary encoder switch GPIO (active low, -1 disables)"
         range -1 61
-        default -1
+        default 40
+
+    # ---- Companion board Rev B I2C buses (each module grouping) ----
+    config MEDIA_I2C0_SCL_GPIO
+        int "I2C0 (GTW623 touch) SCL GPIO"
+        range 0 61
+        default 16
+
+    config MEDIA_I2C0_SDA_GPIO
+        int "I2C0 (GTW623 touch) SDA GPIO"
+        range 0 61
+        default 17
+
+    config MEDIA_I2C0_INT_GPIO
+        int "I2C0 touch INT GPIO"
+        range -1 61
+        default 18
+
+    config MEDIA_I2C1_SCL_GPIO
+        int "I2C1 (TCA9555) SCL GPIO"
+        range 0 61
+        default 47
+
+    config MEDIA_I2C1_SDA_GPIO
+        int "I2C1 (TCA9555) SDA GPIO"
+        range 0 61
+        default 46
+
+    config MEDIA_I2C1_INT_GPIO
+        int "I2C1 TCA9555 INT GPIO"
+        range -1 61
+        default 48
+
+    config MEDIA_I2C_LP_SCL_GPIO
+        int "LP_I2C0 (MPU6050 + CS43131) SCL GPIO"
+        range 0 61
+        default 2
+
+    config MEDIA_I2C_LP_SDA_GPIO
+        int "LP_I2C0 (MPU6050 + CS43131) SDA GPIO"
+        range 0 61
+        default 3
+
+    config MEDIA_I2C_LP_INT_GPIO
+        int "LP_I2C0 MPU6050 INT GPIO"
+        range -1 61
+        default 4
+
+    config MEDIA_I2C_DEFAULT_SPEED_HZ
+        int "I2C default speed (Hz)"
+        range 10000 400000
+        default 100000
+
+endmenu
+
+menu "USBPods Features"
+
+    config USBPODS_ENABLE_LHDC
+        bool "Include LHDC V5 encoder (Savitech)"
+        default n
+        help
+            Compile and link the Rust LHDC V5 encoder and its A2DP source
+            codec. Disabled by default because LHDC headsets are rare and
+            the encoder occupies about 25 KiB of internal IRAM plus flash
+            code; leaving it out frees that RAM for audio slot pools and
+            other runtime buffers. Headsets that advertise LHDC fall back
+            to LDAC/AAC-ELD/AAC/SBC when it is not built in.
+
+            This can be changed without editing source code: run
+            "idf.py menuconfig" and toggle this option, or create the
+            git-ignored file sdkconfig.defaults.local containing
+            CONFIG_USBPODS_ENABLE_LHDC=y and rebuild.
 
 endmenu

@@ -2,9 +2,9 @@
  * @file tusb_config.h
  * @brief TinyUSB 设备配置 — ESP32-S31 USB 2.0 HS，UAC2 + CDC + HID 复合
  *
- * 端点/包长与 usb_descriptors.h 保持一致（UAC2 支持 16-bit/24-bit、
- * 最高 96 kHz）：
- *   UAC2 OUT 0x01 16-bit 388 B / 24-bit 612 B，bInterval=4（1 ms）
+ * 端点/包长与 usb_descriptors.h 保持一致（UAC2 支持 16/24-bit；HS 最高
+ * 192 kHz，FS 最高 96 kHz）：
+ *   UAC2 OUT 0x01 16-bit 388 B / 24-bit 612 B，bInterval=1（HS 125 µs / FS 1 ms）
  *   UAC2 INT 0x83 6 B
  *   CDC  notif 0x84 16 B / data 0x85 IN、0x04 OUT 512 B
  *   HID  0x86 8 B
@@ -46,7 +46,7 @@ extern "C" {
 #define CFG_TUD_VENDOR                0
 #define CFG_TUD_AUDIO                 1
 
-/* ---- UAC2 功能 1：只播放，最高 96 kHz / 16/24-bit / 2 ch ---- */
+/* ---- UAC2 功能 1：只播放，HS 最高 192 kHz、FS 最高 96 kHz，16/24-bit / 2 ch ---- */
 #define CFG_TUD_AUDIO_ENABLE_INTERRUPT_EP                            1
 
 /* 143：与 usb_descriptors.c 的 _Static_assert 一致；不在这里 include
@@ -54,7 +54,7 @@ extern "C" {
 #define CFG_TUD_AUDIO_FUNC_1_DESC_LEN                                189
 
 #define CFG_TUD_AUDIO_FUNC_1_N_FORMATS                               2
-#define CFG_TUD_AUDIO_FUNC_1_MAX_SAMPLE_RATE                         96000
+#define CFG_TUD_AUDIO_FUNC_1_MAX_SAMPLE_RATE                         192000
 #define CFG_TUD_AUDIO_FUNC_1_N_CHANNELS_TX                           0
 #define CFG_TUD_AUDIO_FUNC_1_N_CHANNELS_RX                           2
 #define CFG_TUD_AUDIO_FUNC_1_FORMAT_1_N_BYTES_PER_SAMPLE_RX          3
@@ -69,10 +69,10 @@ extern "C" {
 #define CFG_TUD_AUDIO_FUNC_1_FORMAT_1_EP_SZ_OUT                      612
 #define CFG_TUD_AUDIO_FUNC_1_FORMAT_2_EP_SZ_OUT                      388
 #define CFG_TUD_AUDIO_FUNC_1_EP_OUT_SZ_MAX                           612
-#define CFG_TUD_AUDIO_FUNC_1_EP_OUT_SW_BUF_SZ                        1224
+#define CFG_TUD_AUDIO_FUNC_1_EP_OUT_SW_BUF_SZ                        2448
 #define CFG_TUD_AUDIO_FUNC_1_N_AS_INT                                1
-/* 4 个采样率范围 = 2 + 4×12 = 50 B；所有 UAC2 控制响应都 < 64 B。 */
-#define CFG_TUD_AUDIO_FUNC_1_CTRL_BUF_SZ                             64
+/* 6 个采样率范围 = 2 + 6×12 = 74 B；控制缓冲留到 96 B。 */
+#define CFG_TUD_AUDIO_FUNC_1_CTRL_BUF_SZ                             96
 
 /* ---- 内存属性：S31 内部 SRAM 可被 DWC2 DMA 访问 ---- */
 #ifndef CFG_TUSB_MEM_SECTION

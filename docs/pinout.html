@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>ESP32-S31 方屏副机引脚图</title>
+<title>ESP32-S31 QSPI AMOLED 450×600 副机引脚图</title>
 <style>
 :root{
   --bg:#05070d; --bg2:#080d18; --panel:#0b1220; --panel2:#101a2d;
@@ -282,12 +282,12 @@ footer{border-top:1px solid var(--line);margin-top:34px;padding:20px 0 34px;colo
 <main class="wrap">
 <section class="hero">
   <div>
-    <div class="kicker">ESP32-S31 · 方屏副机 · PIN ATLAS</div>
+    <div class="kicker">ESP32-S31 · QSPI AMOLED 450×600 · PIN ATLAS</div>
     <h1>每个引脚，<br><em>都有去处。</em></h1>
-    <p class="lede">RGB565 IOMUX、SD、I2S0 输入、I2S1 输出、触摸、RTC、双路 USB 烧录与 TCA9555 低速 IO 的完整分配。</p>
+    <p class="lede">QSPI 4-lane RGB888（RM690B0）、SD、I2S0 输入、I2S1 输出、GTW623 触摸（I2C0 紧邻 QSPI 引脚）、RTC、FUSB + HUSB 双 USB-C 与 TCA9555 低速 IO 的完整分配。</p>
     <div class="stats">
-      <div class="stat"><b>49</b><span>MCU 已分配</span></div>
-      <div class="stat"><b>05</b><span>MCU 剩余</span></div>
+      <div class="stat"><b>44</b><span>MCU 已分配</span></div>
+      <div class="stat"><b>10</b><span>MCU 剩余</span></div>
       <div class="stat"><b>16</b><span>TCA9555 IO</span></div>
       <div class="stat"><b>02</b><span>烧录路径</span></div>
     </div>
@@ -312,7 +312,7 @@ footer{border-top:1px solid var(--line);margin-top:34px;padding:20px 0 34px;colo
   </div>
   <div class="hero-note">
     <b>关键边界</b><br>
-    RGB565 走 IOMUX，不改脚；FUSB 与外部 JTAG 不使用。UART0+CH343P 与 HUSB 是两条独立烧录路径。HUSB 专用模块 40/41，不占 GPIO。
+    QSPI 走 SPI2_HOST + GPIO matrix（GPIO8–13，80 MHz 四线，IM[1:0]=10）；AMOLED 自发光，无背光 PWM；FUSB 由 USB1P1_DN/DP（GPIO33/34 焊盘）拉出到 USB-C，作 USB Serial/JTAG 烧录/日志口，不再使用 UART0+CH343P，GPIO58/59 释放。HUSB 专用模块 40/41 作产品口。GPIO37 复位保持高选 FUSB。<br><b>独立 I2C</b>：GTW623 触摸 = I2C0 GPIO16/17 + INT18（紧邻 QSPI 屏幕脚）；TCA9555 = I2C1 GPIO46/47 + INT48；MPU6050 + CS43131 共用 LP_I2C0 GPIO2/3 + MPU INT4（CS43131 RST/INT=TCA P13/P14，地址 0x30–0x33 / 0x68–0x69 不冲突）。GPIO35 可选 I2S1 MCLK（CS4344/外置 DAC 测试）。当前无屏测试固件临时将 I2S1 输出设为 GPIO43/44/45（均 &lt;47），正式 Rev B 仍为 54/55/56。
   </div>
 </section>
 
@@ -339,14 +339,14 @@ footer{border-top:1px solid var(--line);margin-top:34px;padding:20px 0 34px;colo
 
 
 <section class="section" id="audit">
-  <div class="sec-head"><span class="sec-num">03 / CHECK</span><h2>分配检查</h2><p>49 + 05 + 08 = 62</p></div>
+  <div class="sec-head"><span class="sec-num">03 / CHECK</span><h2>分配检查</h2><p>44 + 10 + 08 = 62</p></div>
   <div class="audit">
-    <div class="card"><span class="tag ok">PASS</span><h3>数量与 IOMUX</h3><p>49 个 MCU 已分配，5 个空闲，8 个 Flash/NC；RGB565 使用固定 IOMUX，时序路径正确。</p></div>
-    <div class="card"><span class="tag ok">PASS</span><h3>双烧录路径</h3><p>UART0 58/59 → CH343P；HUSB 专用 40/41 → ROM USB-OTG。两条路径互不占 GPIO，可互为备份。</p></div>
+    <div class="card"><span class="tag warn">WARN</span><h3>数量与 QSPI 矩阵</h3><p>44 个 MCU 已分配，10 个空闲，8 个 Flash/NC；QSPI 4-lane 使用 SPI2_HOST + GPIO matrix（GPIO8–13），目标 80 MHz；首板需实测信号完整性，失败降 60/40 MHz 或改 SPI2 IOMUX（需迁移音频/UART）。</p></div>
+    <div class="card"><span class="tag ok">PASS</span><h3>双烧录路径</h3><p>FUSB USB Serial/JTAG（GPIO33/34 USB1P1 焊盘 → FUSB USB-C）与 HUSB 专用 40/41 → ROM USB-OTG。不再使用 UART0 + CH343P，GPIO58/59 释放为空闲/测试点；两条路径互不占 GPIO。</p></div>
     <div class="card"><span class="tag ok">PASS</span><h3>电源键</h3><p>GPIO6 内部上拉，是 LP 脚可唤醒；GPIO7 作为 PWR_HOLD 控制负载开关，短按休眠、长按关机。</p></div>
-    <div class="card"><span class="tag warn">WARN</span><h3>Strap 脚</h3><p>GPIO36（D15）与 GPIO40（PCLK）是 strap 敏感脚；37/38/39/60 是剩余脚，不能当普通安全余量。GPIO37 选 USB2JTAG，须保持 FUSB USB Serial/JTAG 生效，GPIO54–57（原 pad JTAG）才可作普通 GPIO/I2S/PWM。</p></div>
-    <div class="card"><span class="tag warn">WARN</span><h3>扩展器时序</h3><p>拨轮在 TCA9555 上，1 ms 轮询可行但快速旋转可能丢步；用 INT 读取，备用安全脚仅剩 GPIO5；外部扩展连续集中在 GPIO46–57：TCA9555 46–48、I2S0 49–51、UART1 52–53、I2S1 54–56、背光 PWM 57。</p></div>
-    <div class="card"><span class="tag info">NOTE</span><h3>HUSB 40/41</h3><p>HUSB 是模块专用 USB_DP/DM，不是 GPIO40/41；GPIO40 是 LCD PCLK，GPIO41 未引出。</p></div>
+    <div class="card"><span class="tag warn">WARN</span><h3>Strap 脚</h3><p>官方 strap 脚为 GPIO36（VDD_SPI）、GPIO37（JTAG 源选择）、GPIO60/61（boot 模式）；只在复位释放时采样，之后可作普通 IO。GPIO38/39/40 不是 strap。GPIO36 复位保持高/勿拉低；GPIO37 复位时外部不可高阻并保持高（10k 上拉），USB2JTAG 才选 FUSB（FUSB 烧录/日志才可用），同时 GPIO54–57 才可作普通 GPIO/I2S（GPIO57 预留 SWIRE）；GPIO60/61 保持默认高/勿强拉。</p></div>
+    <div class="card"><span class="tag warn">WARN</span><h3>I2C 分配 / 编码器</h3><p>三路硬件 I2C 分配：GTW623 触摸独占 I2C0（GPIO16/17 + INT18，紧邻 QSPI 8–15/19 引脚，PCB 靠近 QSPI FPC）；TCA9555 独占 I2C1（GPIO46/47 + INT48，16 路全用满）；MPU6050 与 CS43131 共用 LP_I2C0（GPIO2/3 + MPU INT4，RTCIO 脚，100–400k；CS43131 RST/INT=TCA P13/P14）。编码器 A/B/S 直连 GPIO38/39/40（PCNT + 按键）。QSPI 由 S31 SPI2 直驱 GPIO8–13，直接 51-pin FPC（不使用转接板）；GPIO57 空闲/SWIRE 备用。</p></div>
+    <div class="card"><span class="tag info">NOTE</span><h3>FUSB / HUSB</h3><p>FUSB 使用 64-pin 符号 pin35/36（USB1P1_DN/DP，引脚表 GPIO33/34 焊盘）→ 独立 USB-C；HUSB 是模块专用 USB_DP/DM（模块 40/41），不是 GPIO40/41；GPIO40 现为空闲，GPIO41 未引出。</p></div>
   </div>
 </section>
 
@@ -367,31 +367,31 @@ footer{border-top:1px solid var(--line);margin-top:34px;padding:20px 0 34px;colo
   <div class="table-wrap"><table><thead><tr><th>引脚</th><th>状态</th><th>矩阵</th><th>分配</th><th>备注</th></tr></thead><tbody id="pin-table"></tbody></table></div>
 </section>
 
-<footer>ESP32-S31 方屏副机 · 方案文档见 <a href="companion-board-plan.md">companion-board-plan.md</a> · HUSB 40/41 专用，EN 专用复位。</footer>
+<footer>ESP32-S31 QSPI AMOLED 450×600 副机 · 子系统网络表见 <a href="screen-subsystem-schematic.md">screen-subsystem-schematic.md</a> · FUSB 33/34 专用，HUSB 40/41 专用，EN 专用复位。</footer>
 </main>
 
 <script>
 const PINS = [
   {n:0,label:"RTC N",func:"XTAL_32K_N",status:"assigned",note:"32.768 kHz 晶振 N；单晶振方案"},
   {n:1,label:"RTC P",func:"XTAL_32K_P",status:"assigned",note:"32.768 kHz 晶振 P；单晶振方案"},
-  {n:2,label:"T SCL",func:"GPIO2 / I2C0 SCL",status:"assigned",note:"触摸 I2C SCL；需要上拉"},
-  {n:3,label:"T SDA",func:"GPIO3 / I2C0 SDA",status:"assigned",note:"触摸 I2C SDA；需要上拉"},
-  {n:4,label:"T INT",func:"GPIO4 / Touch INT",status:"assigned",note:"触摸中断"},
-  {n:5,label:"SPARE",func:"GPIO5",status:"spare",note:"空闲；可作为拨轮 A/B 的备用脚"},
+  {n:2,label:"IMU SCL",func:"GPIO2 / LP_I2C SCL",status:"assigned",note:"MPU6050 + CS43131 共用 LP_I2C0 SCL（RTCIO，独立于触摸/TCA）；4.7k 上拉"},
+  {n:3,label:"IMU SDA",func:"GPIO3 / LP_I2C SDA",status:"assigned",note:"MPU6050 + CS43131 共用 LP_I2C0 SDA（RTCIO）；4.7k 上拉"},
+  {n:4,label:"IMU INT",func:"GPIO4 / MPU6050 INT",status:"assigned",note:"MPU6050 中断输入（可选）；CS43131 INT=TCA P14"},
+  {n:5,label:"SPARE",func:"GPIO5",status:"spare",note:"空闲；安全备用 GPIO"},
   {n:6,label:"PWR KEY",func:"GPIO6 / LP GPIO",status:"assigned",note:"电源键，内部上拉；LP 脚可唤醒；短按休眠/唤醒"},
   {n:7,label:"PWR HOLD",func:"GPIO7 / LP GPIO",status:"assigned",note:"PWR_HOLD，控制负载开关/PMIC 使能；固定 GPIO7，不放扩展器；长按释放关机"},
-  {n:8,label:"LCD D0",func:"LCD_DATA0",status:"assigned",note:"RGB565 IOMUX D0"},
-  {n:9,label:"LCD D1",func:"LCD_DATA1",status:"assigned",note:"RGB565 IOMUX D1"},
-  {n:10,label:"LCD D2",func:"LCD_DATA2",status:"assigned",note:"RGB565 IOMUX D2"},
-  {n:11,label:"LCD D3",func:"LCD_DATA3",status:"assigned",note:"RGB565 IOMUX D3"},
-  {n:12,label:"LCD D4",func:"LCD_DATA4",status:"assigned",note:"RGB565 IOMUX D4"},
-  {n:13,label:"LCD D5",func:"LCD_DATA5",status:"assigned",note:"RGB565 IOMUX D5"},
-  {n:14,label:"LCD D6",func:"LCD_DATA6",status:"assigned",note:"RGB565 IOMUX D6"},
-  {n:15,label:"LCD D7",func:"LCD_DATA7",status:"assigned",note:"RGB565 IOMUX D7"},
-  {n:16,label:"LCD D8",func:"LCD_DATA8",status:"assigned",note:"RGB565 IOMUX D8"},
-  {n:17,label:"LCD D9",func:"LCD_DATA9",status:"assigned",note:"RGB565 IOMUX D9"},
-  {n:18,label:"LCD D10",func:"LCD_DATA10",status:"assigned",note:"RGB565 IOMUX D10"},
-  {n:19,label:"LCD D11",func:"LCD_DATA11",status:"assigned",note:"RGB565 IOMUX D11"},
+  {n:8,label:"LCD CSX",func:"GPIO8 / QSPI CSX",status:"assigned",note:"QSPI 片选 → 面板 pin21；SPI2_HOST GPIO matrix；10k 上拉"},
+  {n:9,label:"LCD SCLK",func:"GPIO9 / QSPI SCLK",status:"assigned",note:"QSPI 时钟 → 面板 pin20；SPI2_HOST GPIO matrix；80 MHz 目标"},
+  {n:10,label:"LCD D0",func:"GPIO10 / QSPI D0",status:"assigned",note:"QSPI 四线数据 D0 → 面板 pin23"},
+  {n:11,label:"LCD D1",func:"GPIO11 / QSPI D1",status:"assigned",note:"QSPI 四线数据 D1 → 面板 pin24"},
+  {n:12,label:"LCD D2",func:"GPIO12 / QSPI D2",status:"assigned",note:"QSPI 四线数据 D2 → 面板 pin25"},
+  {n:13,label:"LCD D3",func:"GPIO13 / QSPI D3",status:"assigned",note:"QSPI 四线数据 D3 → 面板 pin26"},
+  {n:14,label:"LCD RESX",func:"GPIO14 / LCD reset",status:"assigned",note:"RM690B0 RESX → 面板 pin15；直接 GPIO；10k 下拉"},
+  {n:15,label:"LCD TE",func:"GPIO15 / LCD TE",status:"assigned",note:"面板 pin13 TE 撕裂同步输入（可选）"},
+  {n:16,label:"TOUCH SCL",func:"GPIO16 / I2C0 SCL",status:"assigned",note:"GTW623 专用 I2C0 SCL；紧邻 QSPI 屏幕引脚；4.7k 上拉，按参考设计 3.3V + 预留 1.8V 转换"},
+  {n:17,label:"TOUCH SDA",func:"GPIO17 / I2C0 SDA",status:"assigned",note:"GTW623 专用 I2C0 SDA；紧邻 QSPI 屏幕引脚；4.7k 上拉，按参考设计 3.3V + 预留 1.8V 转换"},
+  {n:18,label:"TOUCH INT",func:"GPIO18 / Touch INT",status:"assigned",note:"GTW623 中断；与 QSPI 屏幕引脚相邻，走线靠近 51-pin FPC"},
+  {n:19,label:"AMOLED EN",func:"GPIO19 / BV6820A ENA",status:"assigned",note:"AMOLED 电源使能 → BV6820A ENA；100k 下拉，默认关断"},
   {n:20,label:"SD D0",func:"SDIO_DATA0",status:"assigned",note:"SD slot0 D0"},
   {n:21,label:"SD D1",func:"SDIO_DATA1",status:"assigned",note:"SD slot0 D1"},
   {n:22,label:"SD D2",func:"SDIO_DATA2",status:"assigned",note:"SD slot0 D2"},
@@ -405,42 +405,42 @@ const PINS = [
   {n:30,label:"FLASH",func:"SPI0/1 Flash HOLD",status:"reserved",note:"模块内部 Flash，不引出"},
   {n:31,label:"FLASH",func:"SPI0/1 Flash CLK",status:"reserved",note:"模块内部 Flash，不引出"},
   {n:32,label:"FLASH",func:"SPI0/1 Flash D",status:"reserved",note:"模块内部 Flash，不引出"},
-  {n:33,label:"LCD D12",func:"LCD_DATA12 / USB pad",status:"assigned",note:"RGB565 IOMUX D12；原 USB Serial/JTAG pad，不使用 FUSB"},
-  {n:34,label:"LCD D13",func:"LCD_DATA13 / USB pad",status:"assigned",note:"RGB565 IOMUX D13；原 USB Serial/JTAG pad，不使用 FUSB"},
-  {n:35,label:"LCD D14",func:"LCD_DATA14",status:"assigned",note:"RGB565 IOMUX D14"},
-  {n:36,label:"LCD D15",func:"LCD_DATA15 / VDD_SPI strap",status:"assigned",strap:true,note:"RGB565 IOMUX D15；VDD_SPI strap，复位时保持高/勿拉低"},
-  {n:37,label:"SPARE",func:"GPIO37 / JTAG_SEL strap",status:"spare",strap:true,note:"空闲；JTAG 源选择 strap，无内部上下拉；不要当普通安全脚"},
-  {n:38,label:"SPARE",func:"GPIO38 / boot strap",status:"spare",strap:true,note:"空闲；IDF 标 boot select，保守保持高/勿强拉"},
-  {n:39,label:"SPARE",func:"GPIO39 / boot strap",status:"spare",strap:true,note:"空闲；IDF 标 boot select，保守保持高/勿强拉"},
-  {n:40,label:"LCD PCLK",func:"LCD_PCLK",status:"assigned",strap:true,note:"RGB565 IOMUX PCLK；启动敏感脚，注意复位电平"},
+  {n:33,label:"FUSB DN",func:"USB1P1_DN / FUSB D−",status:"assigned",note:"FUSB USB Serial/JTAG 专用焊盘 → FUSB USB-C D−；不作普通 GPIO"},
+  {n:34,label:"FUSB DP",func:"USB1P1_DP / FUSB D+",status:"assigned",note:"FUSB USB Serial/JTAG 专用焊盘 → FUSB USB-C D+；不作普通 GPIO"},
+  {n:35,label:"I2S MCLK",func:"GPIO35 / I2S1 MCLK",status:"assigned",note:"I2S1 MCLK 输出（可选；CS4344/外置从机 DAC 测试，Rev B CS43131 主机时可不接）"},
+  {n:36,label:"SPARE",func:"GPIO36 / VDD_SPI strap",status:"spare",strap:true,note:"空闲；原 LCD D15 释放；VDD_SPI strap，复位保持高/勿拉低"},
+  {n:37,label:"USB2JTAG",func:"GPIO37 / JTAG_SEL strap",status:"spare",strap:true,note:"JTAG 源选择 strap（复位时外部不可高阻，10k 上拉保持高）：选 FUSB（USB Serial/JTAG 可用）并释放 GPIO54–57；保守不作安全余量"},
+  {n:38,label:"ENC A",func:"GPIO38 / PCNT",status:"assigned",note:"旋钮编码器 A 直连（原 LCD 时序脚释放）；PCNT 正交输入"},
+  {n:39,label:"ENC B",func:"GPIO39 / PCNT",status:"assigned",note:"旋钮编码器 B 直连（原 LCD 时序脚释放）；PCNT 正交输入"},
+  {n:40,label:"ENC S",func:"GPIO40 / button",status:"assigned",note:"旋钮编码器按下直连（原 LCD PCLK 释放）；输入上拉"},
   {n:41,label:"NC",func:"未引出",status:"reserved",note:"未 bonded，包上不可用"},
   {n:42,label:"BAT ADC",func:"ADC1_CH0",status:"assigned",note:"电池电压采样；分压到 ≤3.3V"},
-  {n:43,label:"LCD DE",func:"LCD_H_ENABLE",status:"assigned",note:"RGB565 IOMUX DE"},
-  {n:44,label:"LCD HS",func:"LCD_H_SYNC",status:"assigned",note:"RGB565 IOMUX HSYNC"},
-  {n:45,label:"LCD VS",func:"LCD_V_SYNC",status:"assigned",note:"RGB565 IOMUX VSYNC"},
-  {n:46,label:"I2C SDA",func:"I2C1 SDA",status:"assigned",note:"MPU6050 + TCA9555；需要上拉"},
-  {n:47,label:"I2C SCL",func:"I2C1 SCL",status:"assigned",note:"MPU6050 + TCA9555；需要上拉"},
+  {n:43,label:"SPARE",func:"GPIO43 / LCD_DE pad",status:"spare",note:"Rev B 备用；当前测试固件临时作 I2S1 BCLK（<47，CS4344 测试）"},
+  {n:44,label:"SPARE",func:"GPIO44 / LCD_HSYNC pad",status:"spare",note:"Rev B 备用；当前测试固件临时作 I2S1 WS（<47，CS4344 测试）"},
+  {n:45,label:"SPARE",func:"GPIO45 / LCD_VSYNC pad",status:"spare",note:"Rev B 备用；当前测试固件临时作 I2S1 DOUT（<47，CS4344 测试）"},
+  {n:46,label:"I2C SDA",func:"I2C1 SDA",status:"assigned",note:"TCA9555 专用 I2C1 SDA（仅此模块使用）；4.7k 上拉"},
+  {n:47,label:"I2C SCL",func:"I2C1 SCL",status:"assigned",note:"TCA9555 专用 I2C1 SCL（仅此模块使用）；4.7k 上拉"},
   {n:48,label:"EXP INT",func:"TCA9555 INT",status:"assigned",note:"TCA9555 开漏中断输入；紧邻 I2S0"},
   {n:49,label:"I2S BCLK",func:"I2S0 BCLK",status:"assigned",note:"I2S 外部音频输入；GPIO matrix"},
   {n:50,label:"I2S WS",func:"I2S0 WS",status:"assigned",note:"I2S 外部音频输入；GPIO matrix"},
   {n:51,label:"I2S DIN",func:"I2S0 SD_IN",status:"assigned",note:"I2S 外部音频输入；GPIO matrix"},
   {n:52,label:"UART TX",func:"UART1 TX",status:"assigned",note:"对外设备通信"},
   {n:53,label:"UART RX",func:"UART1 RX",status:"assigned",note:"对外设备通信"},
-  {n:54,label:"I2S1 BCLK",func:"I2S1 BCLK",status:"assigned",note:"有线音频输出 BCLK；GPIO matrix；原 pad JTAG MTDO"},
-  {n:55,label:"I2S1 WS",func:"I2S1 WS",status:"assigned",note:"有线音频输出 WS；GPIO matrix；原 pad JTAG MTCK"},
-  {n:56,label:"I2S1 DOUT",func:"I2S1 DOUT",status:"assigned",note:"有线音频输出 DOUT；GPIO matrix；原 pad JTAG MTDI"},
-  {n:57,label:"BL PWM",func:"LEDC PWM",status:"assigned",note:"屏幕背光 PWM；GPIO matrix；原 pad JTAG MTMS"},
-  {n:58,label:"UART0 TX",func:"UART0 TXD",status:"assigned",note:"→ CH343P RXD；烧录/日志"},
-  {n:59,label:"UART0 RX",func:"UART0 RXD",status:"assigned",note:"← CH343P TXD；烧录/日志"},
+  {n:54,label:"I2S1 BCLK",func:"I2S1 BCLK",status:"assigned",note:"Rev B 正式：有线输出 BCLK（I2S1 从机输入，来自 CS43131 SCLK1）；当前测试固件临时用 GPIO43；原 pad JTAG MTDO"},
+  {n:55,label:"I2S1 WS",func:"I2S1 WS",status:"assigned",note:"Rev B 正式：有线输出 WS（I2S1 从机输入，来自 CS43131 LRCK1）；当前测试固件临时用 GPIO44；原 pad JTAG MTCK"},
+  {n:56,label:"I2S1 DOUT",func:"I2S1 DOUT",status:"assigned",note:"Rev B 正式：有线输出 DOUT（S31 I2S1 从机 TX，至 CS43131 SDIN1）；当前测试固件临时用 GPIO45；原 pad JTAG MTDI"},
+  {n:57,label:"SPARE",func:"GPIO57 / optional SWIRE",status:"spare",note:"空闲；原背光 PWM 释放；预留 BV6820A SWIRE 0Ω/DNP 测试点；原 pad JTAG MTMS"},
+  {n:58,label:"SPARE",func:"GPIO58 / UART0 TXD",status:"spare",note:"空闲；原 UART0→CH343P 已删除；可留测试点/调试 UART0"},
+  {n:59,label:"SPARE",func:"GPIO59 / UART0 RXD",status:"spare",note:"空闲；原 UART0←CH343P 已删除；可留测试点"},
   {n:60,label:"SPARE",func:"GPIO60 / boot strap",status:"spare",strap:true,note:"空闲；boot strap，保持高/勿强拉"},
   {n:61,label:"BOOT",func:"GPIO61 / download strap",status:"assigned",strap:true,note:"BOOT 键；拉低复位进入 ROM 下载"}
 ];
 
 const EXP = [
-  ["P00","返回键","IN"],["P01","充电 CHG","IN"],["P02","充电 PG","IN"],["P03","LCD RST","OUT"],
-  ["P04","触摸 RST","OUT"],["P05","拨轮 A","IN"],["P06","拨轮 B","IN"],["P07","拨轮 S","IN"],
-  ["P10","普通 LED","OUT"],["P11","预留按钮 1","IN"],["P12","预留按钮 2","IN"],["P13","SD 检测","IN"],
-  ["P14","PMIC IRQ","IN"],["P15","VBUS 检测","IN"],["P16","空闲","—"],["P17","空闲","—"]
+  ["P00","返回键","IN"],["P01","充电 CHG","IN"],["P02","充电 PG","IN"],["P03","AMOLED IC_OK","IN"],
+  ["P04","触摸 RST","OUT"],["P05","SD 检测","IN"],["P06","PMIC IRQ","IN"],["P07","USB VBUS 检测","IN"],
+  ["P10","普通 LED","OUT"],["P11","预留按钮 1","IN"],["P12","预留按钮 2","IN"],["P13","CS43131 RST","OUT"],
+  ["P14","CS43131 INT","IN"],["P15","CHG CE","OUT"],["P16","CHG EN1","OUT"],["P17","CHG EN2","OUT"]
 ];
 
 const $ = (s) => document.querySelector(s);
@@ -450,11 +450,10 @@ const MOVE_TEXT = {M:"GPIO matrix 可改位置",F:"固定 IOMUX/专用",G:"普�
 const MOVE_CN = {M:"可矩阵",F:"固定",G:"普通",S:"Strap",D:"专用",X:"扩展"};
 function moveTag(n){
   if(n===null) return 'D';
-  if([0,1,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,33,34,35,36,40,43,44,45,58,59].includes(n)) return 'F';
+  if([0,1,6,20,21,22,23,24,25,33,34,58,59].includes(n)) return 'F';
   if([26,27,28,29,30,31,32,41].includes(n)) return 'X';
-  if([37,38,39,60,61].includes(n)) return 'S';
-  if([2,3,4,42,46,47,48,49,50,51,52,53,54,55,56,57].includes(n)) return 'M';
-  if(n===6) return 'F';
+  if([36,37,60,61].includes(n)) return 'S';
+  if([2,3,4,8,9,10,11,12,13,14,15,16,17,18,19,35,40,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57].includes(n)) return 'M';
   return 'G';
 }
 let selected = 6, selectedDedicated = null, filter = "all", query = "";
@@ -645,22 +644,33 @@ tfButtons.forEach(b=>b.addEventListener('click',()=>{
 $('#table-search').addEventListener('input',e=>{tableQuery=e.target.value;filterTable();});
 
 const NETS = [
-  {g:"RGB565 屏幕 / FPC", cls:"rgb", rows:[
-    ["GPIO8","LCD_D0","FPC · D0","IOMUX 数据"],["GPIO9","LCD_D1","FPC · D1","IOMUX 数据"],
-    ["GPIO10","LCD_D2","FPC · D2","IOMUX 数据"],["GPIO11","LCD_D3","FPC · D3","IOMUX 数据"],
-    ["GPIO12","LCD_D4","FPC · D4","IOMUX 数据"],["GPIO13","LCD_D5","FPC · D5","IOMUX 数据"],
-    ["GPIO14","LCD_D6","FPC · D6","IOMUX 数据"],["GPIO15","LCD_D7","FPC · D7","IOMUX 数据"],
-    ["GPIO16","LCD_D8","FPC · D8","IOMUX 数据"],["GPIO17","LCD_D9","FPC · D9","IOMUX 数据"],
-    ["GPIO18","LCD_D10","FPC · D10","IOMUX 数据"],["GPIO19","LCD_D11","FPC · D11","IOMUX 数据"],
-    ["GPIO33","LCD_D12","FPC · D12","! 原 USB pad"],["GPIO34","LCD_D13","FPC · D13","! 原 USB pad"],
-    ["GPIO35","LCD_D14","FPC · D14","IOMUX 数据"],["GPIO36","LCD_D15","FPC · D15","! VDD_SPI strap"],
-    ["GPIO40","LCD_PCLK","FPC · PCLK","! boot strap"],["GPIO43","LCD_DE","FPC · DE","IOMUX 时序"],
-    ["GPIO44","LCD_HSYNC","FPC · HSYNC","IOMUX 时序"],["GPIO45","LCD_VSYNC","FPC · VSYNC","IOMUX 时序"],
-    ["GPIO57","BL_PWM","背光 · PWM","LEDC 调光"],["TCA P03","LCD_RESET","FPC · RESET","! 扩展器默认输入"]
+  {g:"QSPI AMOLED / 450×600 RGB888", cls:"rgb", rows:[
+    ["GPIO8","LCD_CSX","面板 · CSX (pin21)","SPI2 matrix；10k 上拉"],
+    ["GPIO9","LCD_SCLK","面板 · SCL (pin20)","SPI2 matrix；80 MHz 目标"],
+    ["GPIO10","LCD_D0","面板 · D0 (pin23)","QSPI 四线 D0"],
+    ["GPIO11","LCD_D1","面板 · D1 (pin24)","QSPI 四线 D1"],
+    ["GPIO12","LCD_D2","面板 · D2 (pin25)","QSPI 四线 D2"],
+    ["GPIO13","LCD_D3","面板 · D3 (pin26)","QSPI 四线 D3"],
+    ["GPIO14","LCD_RESX","面板 · RESX (pin15)","直接 GPIO；10k 下拉"],
+    ["GPIO15","LCD_TE","面板 · TE (pin13)","撕裂同步输入（可选）"],
+    ["GPIO19","AMOLED_EN","BV6820A · ENA","! 100k 下拉；高=使能"],
+    ["TCA P03","AMOLED_IC_OK","面板 TE1 (pin11)","! 可选状态输入；首板实测"]
   ]},
   {g:"触摸 / TOUCH", cls:"touch", rows:[
-    ["GPIO2","TOUCH_SCL","触摸 · SCL","! 需要上拉"],["GPIO3","TOUCH_SDA","触摸 · SDA","! 需要上拉"],
-    ["GPIO4","TOUCH_INT","触摸 · INT","中断输入"],["TCA P04","TOUCH_RST","触摸 · RST","! 扩展器默认输入"]
+    ["GPIO16","TOUCH_SCL","GTW623 · SCL (pin45)","! 专用 I2C0；紧邻 QSPI 屏幕；4.7k 上拉"],
+    ["GPIO17","TOUCH_SDA","GTW623 · SDA (pin44)","! 专用 I2C0；紧邻 QSPI 屏幕；4.7k 上拉"],
+    ["GPIO18","TOUCH_INT","GTW623 · INT (pin46)","中断输入；靠近 QSPI FPC 走线"],
+    ["TCA P04","TOUCH_RST","GTW623 · RST (pin47)","! 10k 下拉"]
+  ]},
+  {g:"编码器 / ENCODER", cls:"touch", rows:[
+    ["GPIO38","ENC_A","旋钮编码器 · A","PCNT 正交输入；直连 MCU"],
+    ["GPIO39","ENC_B","旋钮编码器 · B","PCNT 正交输入；直连 MCU"],
+    ["GPIO40","ENC_S","旋钮编码器 · S","按键输入；上拉"]
+  ]},
+  {g:"LP_I2C0 / MPU6050 + CS43131", cls:"audio", rows:[
+    ["GPIO2","I2C_LP_SCL","MPU6050 + CS43131 · SCL","! 共享 LP_I2C0（RTCIO）；独立上拉；地址 0x30–0x33/0x68–0x69"],
+    ["GPIO3","I2C_LP_SDA","MPU6050 + CS43131 · SDA","! 共享 LP_I2C0（RTCIO）；独立上拉"],
+    ["GPIO4","IMU_INT","MPU6050 · INT","可选中断输入；CS43131 INT=TCA P14"]
   ]},
   {g:"RTC 32.768 kHz", cls:"sd", rows:[
     ["GPIO0","XTAL_32K_N","晶振 · N","单晶振方案"],["GPIO1","XTAL_32K_P","晶振 · P","! 负载电容/包地"]
@@ -675,19 +685,23 @@ const NETS = [
     ["GPIO51","I2S0_DIN","I2S 输入 · DIN","! GPIO matrix"]
   ]},
   {g:"I2S1 有线音频输出", cls:"audio", rows:[
-    ["GPIO54","I2S1_BCLK","I2S 输出 · BCLK","GPIO matrix"],["GPIO55","I2S1_WS","I2S 输出 · WS","GPIO matrix"],
-    ["GPIO56","I2S1_DOUT","I2S 输出 · DOUT","! GPIO matrix"]
+    ["GPIO54","I2S1_BCLK","I2S 输出 · BCLK","CS43131 主机 → S31 输入（测试时 S31 主机→CS4344）"],["GPIO55","I2S1_WS","I2S 输出 · WS","CS43131 主机 → S31 输入（测试时 S31 主机→CS4344）"],
+    ["GPIO56","I2S1_DOUT","I2S 输出 · DOUT","S31 → CS43131/CS4344 输入；GPIO matrix"],
+    ["GPIO35","I2S1_MCLK","外置 DAC / CS4344 · MCLK","可选 MCLK（16-bit 44.1/48k 256fs）"]
   ]},
   {g:"外部 UART1", cls:"touch", rows:[
     ["GPIO52","UART1_TX","外部设备 · RX","3.3V 电平"],["GPIO53","UART1_RX","外部设备 · TX","3.3V 电平"]
   ]},
-  {g:"I2C1 / MPU6050 + TCA9555", cls:"audio", rows:[
-    ["GPIO46","I2C1_SDA","MPU + TCA · SDA","! 共用总线/上拉"],["GPIO47","I2C1_SCL","MPU + TCA · SCL","! 共用总线/上拉"],
+  {g:"I2C1 / TCA9555 专用", cls:"audio", rows:[
+    ["GPIO46","I2C1_SDA","TCA9555 · SDA","! 仅 TCA9555 专用；4.7k 上拉"],["GPIO47","I2C1_SCL","TCA9555 · SCL","! 仅 TCA9555 专用；4.7k 上拉"],
     ["GPIO48","EXP_INT","TCA9555 · INT","! 开漏中断"]
   ]},
   {g:"USB / 烧录", cls:"usb", rows:[
-    ["GPIO58","UART0_TX","CH343P · RXD","烧录/日志"],["GPIO59","UART0_RX","CH343P · TXD","烧录/日志"],
-    ["HUSB DP","USB_DP","USB-C · D+","! 专用 40"],["HUSB DM","USB_DM","USB-C · D−","! 专用 41"],
+    ["GPIO33","FUSB_DN","FUSB USB-C · D−","! USB1P1_DN 焊盘；Serial/JTAG"],
+    ["GPIO34","FUSB_DP","FUSB USB-C · D+","! USB1P1_DP 焊盘；烧录/日志"],
+    ["HUSB DP","USB_DP","HUSB USB-C · D+","! 专用 40；UAC2+CDC+HID"],
+    ["HUSB DM","USB_DM","HUSB USB-C · D−","! 专用 41；ROM USB-OTG"],
+    ["GPIO37","USB2JTAG_SEL","FUSB 选通 strap","! 10k 上拉；复位保持高"],
     ["EN","CHIP_PU","复位按键","专用复位"],["GPIO61","BOOT","BOOT 按键","! 下载 strap"]
   ]},
   {g:"电源 / 电池", cls:"pwr", rows:[
@@ -696,11 +710,15 @@ const NETS = [
     ["TCA P02","PG","充电器 · PG","开漏输入"]
   ]},
   {g:"TCA9555 低速 IO", cls:"touch", rows:[
-    ["TCA P00","BACK","返回键","输入"],["TCA P05","ENC_A","拨轮 · A","! 快速旋转丢步风险"],
-    ["TCA P06","ENC_B","拨轮 · B","! 快速旋转丢步风险"],["TCA P07","ENC_S","拨轮 · S","输入"],
-    ["TCA P10","LED","普通 LED","输出"],["TCA P11","BTN1","预留按钮 1","输入"],
-    ["TCA P12","BTN2","预留按钮 2","输入"],["TCA P13","SD_CD","SD 检测","可选输入"],
-    ["TCA P14","PMIC_IRQ","PMIC 中断","可选输入"],["TCA P15","VBUS_DET","CH343P VBUS","可选输入"]
+    ["TCA P00","BACK","返回键","输入"],["TCA P01","CHG","充电器 · CHG","开漏输入"],
+    ["TCA P02","PG","充电器 · PG","开漏输入"],["TCA P03","AMOLED_IC_OK","面板 TE1/状态","可选输入（首板实测）"],
+    ["TCA P04","TOUCH_RST","GTW623 · RST","10k 下拉；初始化后释放"],
+    ["TCA P05","SD_CD","SD 检测","可选输入；10k 上拉"],["TCA P06","PMIC_IRQ","PMIC 中断","可选输入；10k 上拉"],
+    ["TCA P07","VBUS_DET","FUSB/HUSB VBUS","可选输入；5V 分压"],["TCA P10","LED","普通 LED","输出；低点亮"],
+    ["TCA P11","BTN1","预留按钮 1","输入"],["TCA P12","BTN2","预留按钮 2","输入"],
+    ["TCA P13","CS43131_RST","CS43131 复位","输出；10k 下拉"],["TCA P14","CS43131_INT","CS43131 中断","可选输入"],
+    ["TCA P15","CHG_CE","BQ24075 CE","输出（高=禁充）"],["TCA P16","CHG_EN1","BQ24075 EN1","输出"],
+    ["TCA P17","CHG_EN2","BQ24075 EN2","输出"]
   ]}
 ];
 function renderNets(){
@@ -739,17 +757,19 @@ const DEDICATED_ROWS = [
   ["ANT","ANT","天线","专用 RF"]
 ];
 const CARD_DEFS = [
-  {side:"left",title:"RGB565 / FPC",sub:"IOMUX · 21 网络",group:"RGB565 屏幕 / FPC"},
-  {side:"left",title:"触摸",sub:"I2C0 + INT",group:"触摸 / TOUCH"},
+  {side:"left",title:"QSPI AMOLED",sub:"450×600 RGB888 · 直连 51-pin FPC",group:"QSPI AMOLED / 450×600 RGB888"},
+  {side:"left",title:"触摸 GTW623",sub:"专用 I2C0 · GPIO16–18（近 QSPI）",group:"触摸 / TOUCH"},
+  {side:"left",title:"编码器",sub:"PCNT 直连 GPIO38–40",group:"编码器 / ENCODER"},
   {side:"left",title:"RTC",sub:"32.768 kHz",group:"RTC 32.768 kHz"},
   {side:"left",title:"电源 / 电池",sub:"KEY + HOLD + ADC",group:"电源 / 电池"},
-  {side:"right",title:"I2C1 / MPU + TCA",sub:"共享总线",group:"I2C1 / MPU6050 + TCA9555"},
+  {side:"right",title:"MPU + CS43131 / LP_I2C",sub:"共用 LP_I2C0 · GPIO2/3 + INT4",group:"LP_I2C0 / MPU6050 + CS43131"},
+  {side:"right",title:"I2C1 / TCA9555",sub:"专用总线 GPIO46/47/48",group:"I2C1 / TCA9555 专用"},
   {side:"right",title:"SD 卡",sub:"4-bit SDIO",group:"SD 卡 / SDIO slot0"},
   {side:"right",title:"I2S0 输入",sub:"192k/24",group:"I2S0 音频输入"},
-  {side:"right",title:"I2S1 输出",sub:"有线音频",group:"I2S1 有线音频输出"},
+  {side:"right",title:"I2S1 输出",sub:"I2S1 从机 · CS43131 主机 + 晶振",group:"I2S1 有线音频输出"},
   {side:"right",title:"UART1",sub:"外部设备",group:"外部 UART1"},
-  {side:"right",title:"USB / 烧录",sub:"双路径",group:"USB / 烧录"},
-  {side:"right",title:"TCA9555",sub:"16-bit 低速 IO",group:"TCA9555 低速 IO"},
+  {side:"right",title:"USB / 烧录",sub:"FUSB Serial/JTAG + HUSB",group:"USB / 烧录"},
+  {side:"right",title:"TCA9555",sub:"16-bit · 16/16 全用满",group:"TCA9555 低速 IO"},
   {side:"right",title:"专用 / Dedicated",sub:"EN / USB / 电源 / ANT",group:null,dedicated:true}
 ];
 let activeCard=0;
@@ -800,17 +820,19 @@ function renderCards(idx=activeCard){
       ["GPIO48","M","可矩阵","INT","TCA9555 · INT","! 开漏中断"],
       ["3.3V","F","固定","VCC","TCA9555 · VDD","3.3V 供电"],
       ["GND","F","固定","GND","TCA9555 · GND","共地"],
-      ["ADDR","—","—","0x20–0x27","TCA9555 · ADDR","A0–A2 配置"]
+      ["ADDR","—","—","0x20–0x27","TCA9555 · ADDR","A0–A2 接地 0x20"]
     ];
     const step2=[
       ["TCA P00","X","扩展","BACK","返回键","输入"],["TCA P01","X","扩展","CHG","充电 CHG","开漏输入"],
-      ["TCA P02","X","扩展","PG","充电 PG","开漏输入"],["TCA P03","X","扩展","LCD_RESET","LCD RESET","! 上电默认输入"],
-      ["TCA P04","X","扩展","TOUCH_RST","触摸 RST","! 上电默认输入"],["TCA P05","X","扩展","ENC_A","拨轮 A","! 快速旋转丢步风险"],
-      ["TCA P06","X","扩展","ENC_B","拨轮 B","! 快速旋转丢步风险"],["TCA P07","X","扩展","ENC_S","拨轮 S","输入"],
+      ["TCA P02","X","扩展","PG","充电 PG","开漏输入"],["TCA P03","X","扩展","AMOLED_IC_OK","面板 TE1/状态","! 可选输入；首板实测"],
+      ["TCA P04","X","扩展","TOUCH_RST","触摸 RST","! 10k 下拉；初始化后释放"],
+      ["TCA P05","X","扩展","SD_CD","SD 检测","可选输入"],
+      ["TCA P06","X","扩展","PMIC_IRQ","PMIC 中断","可选输入"],["TCA P07","X","扩展","VBUS_DET","FUSB/HUSB VBUS","可选输入"],
       ["TCA P10","X","扩展","LED","普通 LED","输出"],["TCA P11","X","扩展","BTN1","预留按钮 1","输入"],
-      ["TCA P12","X","扩展","BTN2","预留按钮 2","输入"],["TCA P13","X","扩展","SD_CD","SD 检测","可选输入"],
-      ["TCA P14","X","扩展","PMIC_IRQ","PMIC 中断","可选输入"],["TCA P15","X","扩展","VBUS_DET","CH343P VBUS","可选输入"],
-      ["TCA P16–P17","X","扩展","—","空闲","—"]
+      ["TCA P12","X","扩展","BTN2","预留按钮 2","输入"],["TCA P13","X","扩展","CS43131_RST","CS43131 复位","输出"],
+      ["TCA P14","X","扩展","CS43131_INT","CS43131 中断","可选输入"],
+      ["TCA P15","X","扩展","CHG_CE","BQ24075 CE","输出（高=禁充）"],
+      ["TCA P16","X","扩展","CHG_EN1","BQ24075 EN1","输出"],["TCA P17","X","扩展","CHG_EN2","BQ24075 EN2","输出"]
     ];
     const drawBox=(title,sub,headLabel,rs,top)=>{
       const h=headH+rs.length*rowH+12;
@@ -837,7 +859,7 @@ function renderCards(idx=activeCard){
     const b1=drawBox("① 单片机 → TCA9555","STEP 1","GPIO",step1,88);
     const b2=drawBox("② TCA9555 → 外设","STEP 2","扩展脚",step2,88+b1.h+14);
     out += b1.q+b2.q;
-    svg.setAttribute('viewBox','0 0 1340 820');
+    svg.setAttribute('viewBox',`0 0 1340 ${Math.max(820, 88+b1.h+14+b2.h+20)}`);
     svg.innerHTML=out;
     renderCardTabs();
     return;

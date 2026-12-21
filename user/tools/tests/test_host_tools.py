@@ -65,6 +65,25 @@ class HostToolParsingTests(unittest.TestCase):
         app._parse_metrics("temp_c=-128")
         self.assertIsNone(app.temp_c)
 
+    def test_lhdc_feature_flag_parsing(self) -> None:
+        app = webui.App(None, demo=True)
+        app._send = lambda cmd: None  # type: ignore[method-assign]
+        app._parse_status(
+            "connected=0 handle=0x0000 slot=0 mac=-- codec=0 vol=0 volpct=0 "
+            "ldac=0 ldac_mode=0 stream=0 playing=0 lhdc_avail=0")
+        self.assertFalse(app.lhdc_available)
+        self.assertFalse(app.snapshot()["features"]["lhdc"])
+        app._parse_status("connected=0 slot=0 codec=0 volpct=0 lhdc_avail=1")
+        self.assertTrue(app.lhdc_available)
+
+        tui_app = tui.App("")
+        tui_app.send = lambda cmd: None  # type: ignore[method-assign]
+        tui_app._parse_status(
+            "connected=0 handle=0x0000 slot=0 mac=-- codec=0 vol=0 volpct=0 "
+            "stream=0 lhdc_avail=0")
+        self.assertFalse(tui_app.lhdc_available)
+        self.assertFalse(tui_app.codec_supported("LHDC"))
+
     def test_webui_slotcfg_packet_type_fields(self) -> None:
         app = webui.App(None, demo=True)
         app.selected_slot = 2
@@ -273,6 +292,18 @@ class SourceInvariantTests(unittest.TestCase):
         fdk_alloc = self.read("user/components/fdk-aac/overrides/genericStds.cpp")
         self.assertIn("FDK_setPsramAlloc", fdk_alloc)
         self.assertIn("MALLOC_CAP_SPIRAM", fdk_alloc)
+        media_io_h = self.read("user/src/device/audio/media_io.h")
+        media_io_c = self.read("user/src/device/audio/media_io.c")
+        self.assertIn("MEDIA_IO_BUF_BYTES 16384U", media_io_h)
+        self.assertIn("setvbuf", media_io_c)
+        self.assertIn("_IOFBF", media_io_c)
+        self.assertIn("media_io_open", decoder)
+        self.assertIn("media_io_read", decoder)
+        self.assertNotIn("drwav_init_file", decoder)
+        self.assertNotIn("drflac_open_file", decoder)
+        self.assertNotIn("drmp3_init_file", decoder)
+        m4a = self.read("user/src/device/audio/media_m4a.c")
+        self.assertIn("media_io_tell(&m->io) != (int64_t)m->cur_offset", m4a)
         html = self.read("user/tools/usbpods_webui/index.html")
         for token in ("MEDIA_COLLAPSE_KEY", "usbpods.media.collapsed.v1",
                       'data-media-collapse="codec"', 'data-media-collapse="sd"',
@@ -307,6 +338,19 @@ class SourceInvariantTests(unittest.TestCase):
         for token in ("_parse_route", "route_select_input", "route_select_output",
                       "route_set_format", "route stat"):
             self.assertIn(token, py)
+        # UAC2 independent host format + HS 192k support and CPU1 audio layout.
+        uac2 = self.read("user/src/device/usb/uac2.c")
+        self.assertIn("176400U, 192000U", uac2)
+        tusb = self.read("user/src/device/usb/tusb_config.h")
+        self.assertIn("CFG_TUD_AUDIO_FUNC_1_CTRL_BUF_SZ                             96", tusb)
+        self.assertIn("route-host-format", html)
+        self.assertIn("192k/24", html)
+        self.assertIn("HOST_RATES = (44100, 48000, 88200, 96000, 176400, 192000)", py)
+        app = self.read("user/main/app/app.cpp")
+        self.assertIn("s_media_task_tcb, 1)", app)
+        self.assertIn('i2s_input_task, "i2s_in", 8192, nullptr, 3, nullptr, 1', app)
+        self.assertIn("wired_writer_task, \"media_i2s\"", self.read(
+            "user/src/device/audio/media_player.c"))
 
     def test_pin_grouping_defaults(self) -> None:
         cfg = self.read("sdkconfig.defaults.esp32s31")
@@ -315,14 +359,15 @@ class SourceInvariantTests(unittest.TestCase):
                       "CONFIG_MEDIA_I2S_IN_DIN_GPIO=51",
                       "CONFIG_MEDIA_UART_EXT_TX_GPIO=52",
                       "CONFIG_MEDIA_UART_EXT_RX_GPIO=53",
-                      "CONFIG_MEDIA_I2S_OUT_BCLK_GPIO=54",
-                      "CONFIG_MEDIA_I2S_OUT_WS_GPIO=55",
-                      "CONFIG_MEDIA_I2S_OUT_DOUT_GPIO=56"):
+                      "CONFIG_MEDIA_I2S_OUT_BCLK_GPIO=43",
+                      "CONFIG_MEDIA_I2S_OUT_WS_GPIO=44",
+                      "CONFIG_MEDIA_I2S_OUT_DOUT_GPIO=45"):
             self.assertIn(token, cfg)
         self.assertNotIn("CONFIG_MEDIA_I2S_OUT_BCLK_GPIO=42", cfg)
         self.assertNotIn("CONFIG_MEDIA_I2S_OUT_DOUT_GPIO=55", cfg)
         html = self.read("user/tools/usbpods_webui/index.html")
-        self.assertIn("BCLK=GPIO54 / WS=GPIO55 / DOUT=GPIO56", html)
+        self.assertIn("BCLK=GPIO43 / WS=GPIO44 / DOUT=GPIO45", html)
+        self.assertIn("Rev B 副机正式为 54/55/56", html)
         self.assertIn("I2S0 RX on GPIO49/50/51", html)
         self.assertIn("UART1 · TX=GPIO52 / RX=GPIO53", html)
         pinout = self.read("docs/pinout.html")
@@ -334,12 +379,95 @@ class SourceInvariantTests(unittest.TestCase):
                       '["GPIO56","I2S1_DOUT"'):
             self.assertIn(token, pinout)
 
+    def test_qspi_amoled_pinout_and_schematic(self) -> None:
+        pinout = self.read("docs/pinout.html")
+        for token in ('["GPIO8","LCD_CSX"', '["GPIO9","LCD_SCLK"',
+                      '["GPIO10","LCD_D0"', '["GPIO11","LCD_D1"',
+                      '["GPIO12","LCD_D2"', '["GPIO13","LCD_D3"',
+                      '["GPIO14","LCD_RESX"', '["GPIO15","LCD_TE"',
+                      '["GPIO16","TOUCH_SCL"', '["GPIO17","TOUCH_SDA"',
+                      '["GPIO18","TOUCH_INT"', '["GPIO19","AMOLED_EN"',
+                      '["GPIO2","I2C_LP_SCL"', '["GPIO3","I2C_LP_SDA"',
+                      '["GPIO4","IMU_INT"', '["GPIO38","ENC_A"',
+                      '["GPIO39","ENC_B"', '["GPIO40","ENC_S"',
+                      '["GPIO33","FUSB_DN"', '["GPIO34","FUSB_DP"',
+                      '["GPIO37","USB2JTAG_SEL"',
+                      '["TCA P03","AMOLED_IC_OK"', '["TCA P15","CHG_CE"',
+                      '["TCA P17","CHG_EN2"', '["GPIO35","I2S1_MCLK"',
+                      "44 + 10 + 08 = 62"):
+            self.assertIn(token, pinout)
+        for stale in ("RGB565", "ST7701S", "BL_PWM", "TCA P20", "TCA P27",
+                      '["GPIO58","UART0_TX"', '["GPIO59","UART0_RX"',
+                      "I2C1 / MPU6050 + TCA9555"):
+            self.assertNotIn(stale, pinout)
+        schematic = self.read("docs/screen-subsystem-schematic.md")
+        for token in ("AM240M450600ZS", "RM690B0", "GTW623", "BV6820AWBC",
+                      "IM[1:0]=10", "SPI2_HOST", "GPIO8–13", "21,600 B",
+                      "810,000 B/帧", "33,888 B", "PSRAM", "TCA9555",
+                      "BQ24075", "CS43131", "MPU6050 + CS43131", "GPIO16",
+                      "GPIO38", "PCNT", "0x20", "USB_VBUS_DET", "LP_I2C_NUM_0",
+                      "专用 I2C0", "不使用转接板", "单板"):
+            self.assertIn(token, schematic)
+        plan = self.read("docs/companion-board-plan.md")
+        for token in ("TCA9555", "GPIO38/39/40", "QSPI", "FUSB",
+                      "USB1P1_DN/DP", "不再使用 UART0 + CH343P",
+                      "LP_I2C0", "专用 I2C0", "MPU6050 + CS43131",
+                      "不使用转接板", "不跨板"):
+            self.assertIn(token, plan)
+        cfg = self.read("sdkconfig.defaults.esp32s31")
+        for token in ("CONFIG_MEDIA_ENC_A_GPIO=38",
+                      "CONFIG_MEDIA_ENC_B_GPIO=39",
+                      "CONFIG_MEDIA_ENC_S_GPIO=40",
+                      "CONFIG_MEDIA_I2S_OUT_MCLK_GPIO=35",
+                      "CONFIG_MEDIA_I2C0_SCL_GPIO=16",
+                      "CONFIG_MEDIA_I2C0_SDA_GPIO=17",
+                      "CONFIG_MEDIA_I2C1_SCL_GPIO=47",
+                      "CONFIG_MEDIA_I2C1_SDA_GPIO=46",
+                      "CONFIG_MEDIA_I2C_LP_SCL_GPIO=2",
+                      "CONFIG_MEDIA_I2C_LP_SDA_GPIO=3"):
+            self.assertIn(token, cfg)
+        i2c_h = self.read("user/src/device/periph/i2c_buses.h")
+        self.assertIn("media_i2c_bus_scan", i2c_h)
+        self.assertIn("media_i2c_bus_read_reg", i2c_h)
+        i2c_c = self.read("user/src/device/periph/i2c_buses.c")
+        self.assertIn("LP_I2C_NUM_0", i2c_c)
+        self.assertIn("I2C_NUM_0", i2c_c)
+        self.assertIn("I2C_NUM_1", i2c_c)
+        console = self.read("user/src/usbpods_console/console_cmd_periph.c")
+        self.assertIn("I2C_SCAN", console)
+        self.assertIn("console_cmd_periph", self.read("user/src/usbpods_console/console.c"))
+        self.assertIn("CONFIG_MEDIA_I2S_OUT_MCLK_GPIO", self.read("user/src/device/audio/i2s_out.c"))
+
     def test_lhdc_rollback_boundaries(self) -> None:
         cfg = self.read("sdkconfig.defaults.esp32s31")
         self.assertNotIn("CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL=19456", cfg)
         # third_party must remain untouched by this scope (check rt.rs allocator)
         rt = self.read("user/third_party/lhdcv5/src/rt.rs")
         self.assertIn("malloc(layout.size())", rt)
+
+    def test_lhdc_build_switch_and_slot_arena_budget(self) -> None:
+        kconfig = self.read("main/Kconfig.projbuild")
+        self.assertIn("config USBPODS_ENABLE_LHDC", kconfig)
+        self.assertIn("default n", kconfig)
+        lhdc_cmake = self.read("user/components/lhdc/CMakeLists.txt")
+        self.assertIn("if(NOT CONFIG_USBPODS_ENABLE_LHDC)", lhdc_cmake)
+        dev_cmake = self.read("user/src/device/CMakeLists.txt")
+        self.assertIn("CONFIG_USBPODS_ENABLE_LHDC", dev_cmake)
+        self.assertIn("codec_lhdc_stub.c", dev_cmake)
+        stub = self.read("user/src/device/bt/codec/codec_lhdc_stub.c")
+        self.assertIn("codec_lhdc_wake", stub)
+        self.assertIn("!HAVE_LHDC", stub)
+        console = self.read("user/src/usbpods_console/console_cmd_core.c")
+        self.assertIn("lhdc_avail=%d", console)
+        html = self.read("user/tools/usbpods_webui/index.html")
+        self.assertIn("s.features.lhdc", html)
+        # LDAC PCM arena must stay small enough for internal SRAM headroom.
+        hdr = self.read("user/src/device/bt/btstack_avdtp_source.h")
+        self.assertIn("AUDIO_SLOT_COUNT_LDAC  32", hdr)
+        slots = self.read("user/src/device/bt/a2dp_slots.c")
+        self.assertIn("SLOT_MAX_COUNT       48U", slots)
+        self.assertIn("CONFIG_USBPODS_ENABLE_LHDC", self.read(
+            "user/src/usbpods_console/CMakeLists.txt"))
 
 
 if __name__ == "__main__":

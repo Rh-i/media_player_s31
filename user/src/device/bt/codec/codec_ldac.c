@@ -539,7 +539,9 @@ void codec_ldac_on_configuration(const uint8_t *packet){
                              (ldac_configuration.pcm_bytes == 3U) ? 24U : 16U);
     ULOG_LITE("current LDAC sampling rate is %d \n", get_current_sample_rate());
 
-    /* 每 slot 128 sample/ch；位深跟随 USB 16/24-bit。 */
+    /* 每 slot 128 sample/ch；位深跟随 USB 16/24-bit。32 个 slot 在 96k 下约
+       43 ms、48k 下约 85 ms 缓冲，与 SBC/AAC 同级；原 96 slot 会常驻约
+       72 KiB 内部 SRAM，把最大连续块压到 36 KiB。 */
     if (!audio_slot_queue_configure_bytes(LDACBT_ENC_LSU, AUDIO_SLOT_COUNT_LDAC,
                                           ldac_configuration.pcm_bytes)) {
         ULOG_ERR("LDAC: slot arena allocation failed — aborting setup\n");

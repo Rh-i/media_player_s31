@@ -4,6 +4,7 @@
  */
 
 #include "device/audio/media_m4a.h"
+#include "device/audio/media_io.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -31,7 +32,7 @@ typedef struct {
 } stsc_entry_t;
 
 struct media_m4a {
-    FILE     *file;
+    media_io_t io;
     uint32_t  sample_rate;
     uint8_t   channels;
     uint8_t   asc[M4A_MAX_ASC];
@@ -533,19 +534,19 @@ media_m4a_t *media_m4a_open(const char *path)
     if (path == NULL || path[0] == '\0') {
         return NULL;
     }
-    FILE *f = fopen(path, "rb");
-    if (f == NULL) {
+    media_io_t io;
+    if (!media_io_open(&io, path)) {
         ESP_LOGE(TAG, "open failed: %s", path);
         return NULL;
     }
     /* 扫描顶层 box 找 moov；记录并跳过 mdat 等大 box。 */
-    if (fseek(f, 0, SEEK_END) != 0) {
-        fclose(f);
+    if (!media_io_seek(&io, 0, SEEK_END)) {
+        media_io_close(&io);
         return NULL;
     }
-    const long file_size = ftell(f);
-    if (file_size < 16L) {
-        fclose(f);
+    const int64_t file_size = media_io_tell(&io);
+    if (file_size < 16) {
+        media_io_close(&io);
         return NULL;
     }
     uint64_t moov_pos = 0U;
@@ -555,14 +556,14 @@ media_m4a_t *media_m4a_open(const char *path)
     uint64_t pos = 0U;
     while (pos + 8U <= (uint64_t)file_size) {
         uint8_t hdr[16];
-        if (fseek(f, (long)pos, SEEK_SET) != 0 ||
-            fread(hdr, 1U, 8U, f) != 8U) {
+        if (!media_io_seek(&io, (int64_t)pos, SEEK_SET) ||
+            media_io_read(&io, hdr, 8U) != 8U) {
             break;
         }
         uint64_t size = be32(hdr);
         size_t header = 8U;
         if (size == 1U) {
-            if (fread(hdr + 8U, 1U, 8U, f) != 8U) {
+            if (media_io_read(&io, hdr + 8U, 8U) != 8U) {
                 break;
             }
             size = be64(hdr + 8U);
@@ -584,33 +585,33 @@ media_m4a_t *media_m4a_open(const char *path)
     }
     if (!found_moov || moov_size == 0U || moov_size > M4A_MOOV_MAX_SIZE) {
         ESP_LOGE(TAG, "moov missing or too large");
-        fclose(f);
+        media_io_close(&io);
         return NULL;
     }
     if (seen_moof) {
         ESP_LOGE(TAG, "fragmented MP4 (moof) unsupported");
-        fclose(f);
+        media_io_close(&io);
         return NULL;
     }
     uint8_t *moov = (uint8_t *)m4a_alloc((size_t)moov_size);
     if (moov == NULL) {
-        fclose(f);
+        media_io_close(&io);
         return NULL;
     }
-    if (fseek(f, (long)moov_pos, SEEK_SET) != 0 ||
-        fread(moov, 1U, (size_t)moov_size, f) != (size_t)moov_size) {
+    if (!media_io_seek(&io, (int64_t)moov_pos, SEEK_SET) ||
+        media_io_read(&io, moov, (size_t)moov_size) != (size_t)moov_size) {
         ESP_LOGE(TAG, "moov read failed");
         free(moov);
-        fclose(f);
+        media_io_close(&io);
         return NULL;
     }
     media_m4a_t *m = (media_m4a_t *)m4a_alloc(sizeof(media_m4a_t));
     if (m == NULL) {
         free(moov);
-        fclose(f);
+        media_io_close(&io);
         return NULL;
     }
-    m->file = f;
+    m->io = io;
     const bool ok = parse_moov(moov, (size_t)moov_size, m);
     free(moov);
     if (!ok) {
@@ -632,9 +633,7 @@ void media_m4a_close(media_m4a_t *m)
     if (m == NULL) {
         return;
     }
-    if (m->file != NULL) {
-        fclose(m->file);
-    }
+    media_io_close(&m->io);
     free(m->sizes);
     free(m->stsc);
     free(m->chunk_offsets);
@@ -695,8 +694,15 @@ int media_m4a_read_frame(media_m4a_t *m, uint8_t *buf, size_t cap, size_t *len_o
     if (size == 0U || size > cap || m->cur_offset > (uint64_t)0x7FFFFFFFU) {
         return -1;
     }
-    if (fseek(m->file, (long)m->cur_offset, SEEK_SET) != 0 ||
-        fread(buf, 1U, size, m->file) != size) {
+    /* AAC samples in a chunk are contiguous; only seek at chunk boundaries
+       (or after a read error) so the 16 KiB stdio buffer can serve sequential
+       frames without per-frame SD transactions. */
+    if (media_io_tell(&m->io) != (int64_t)m->cur_offset) {
+        if (!media_io_seek(&m->io, (int64_t)m->cur_offset, SEEK_SET)) {
+            return -1;
+        }
+    }
+    if (media_io_read(&m->io, buf, size) != size) {
         return -1;
     }
     *len_out = size;

@@ -34,7 +34,10 @@ const char *codec_caps_text(uint8_t caps, char *buf, size_t len)
     buf[0] = '\0';
     size_t used = 0U;
     const struct { uint8_t bit; const char *name; } map[] = {
-        {PAIR_CAPS_LDAC, "LDAC"}, {PAIR_CAPS_LHDC, "LHDC"},
+        {PAIR_CAPS_LDAC, "LDAC"},
+#ifdef HAVE_LHDC
+        {PAIR_CAPS_LHDC, "LHDC"},
+#endif
         {PAIR_CAPS_AACELD, "AAC-ELD"}, {PAIR_CAPS_AAC, "AAC"},
         {PAIR_CAPS_SBC, "SBC"},
     };
@@ -51,6 +54,10 @@ const char *codec_caps_text(uint8_t caps, char *buf, size_t len)
             break;
         }
         used += (size_t)n;
+    }
+    if (buf[0] == '\0')
+    {
+        snprintf(buf, len, "--");
     }
     return buf;
 }
@@ -84,7 +91,10 @@ void slot_codec_text(uint8_t dis, char *buf, size_t len)
     buf[0] = '\0';
     size_t used = 0U;
     const struct { uint8_t id; const char *name; } map[] = {
-        {CODEC_ID_LDAC, "LDAC"}, {CODEC_ID_LHDC, "LHDC"},
+        {CODEC_ID_LDAC, "LDAC"},
+#ifdef HAVE_LHDC
+        {CODEC_ID_LHDC, "LHDC"},
+#endif
         {CODEC_ID_AACELD, "AAC-ELD"}, {CODEC_ID_AAC, "AAC"},
         {CODEC_ID_SBC, "SBC"},
     };
@@ -155,6 +165,7 @@ void console_show_menu(void)
                   "  i2s loop <rate> <16|24> <ms>\r\n"
                   "  uart1 [init [baud]|send <text>|read [ms]|test <text>]\r\n"
                   "  enc [reset]\r\n"
+                  "  i2c [scan [0|1|2|all] [speed_hz] | get <bus> <addr_hex> <reg_hex> [len] | set <bus> <addr_hex> <reg_hex> <byte_hex>...]\r\n"
                   "  txpower auto|<dBm>\r\n"
                   "  disconnect\r\n"
                   "  vol <0-127> / volpct <0-100>\r\n  btmode  (unified; legacy args accepted)\r\n"

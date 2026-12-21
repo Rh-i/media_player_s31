@@ -54,6 +54,7 @@ static void handle_line(char *line)
     if (console_cmd_core(line)) return;
     if (console_cmd_slots(line)) return;
     if (console_cmd_media(line)) return;
+    if (console_cmd_periph(line)) return;
     if (console_cmd_tail(line)) return;
 
     if (line[0] != '\0')

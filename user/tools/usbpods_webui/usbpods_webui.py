@@ -47,7 +47,7 @@ LHDC_HZ_MODES = ("auto", 44100, 48000, 96000)
 LHDC_BITS_MODES = ("auto", 16, 24)
 PKT_MODES = ("auto", "2dh5", "3dh5")
 TX_MODES = ("auto", 4, 8, 12, 14, 18)
-HOST_RATES = (44100, 48000, 88200, 96000)
+HOST_RATES = (44100, 48000, 88200, 96000, 176400, 192000)
 STATE_LABELS = {
     "idle": "空闲",
     "connecting": "连接中",
@@ -117,6 +117,7 @@ class App:
         self.cpu1 = 0
         self.temp_c = None
         self.tx_mode: str | int = "auto"
+        self.lhdc_available = True   # firmware CONFIG_USBPODS_ENABLE_LHDC (0/1)
         self.mem = {"int_used": 0, "int_total": 0, "int_largest": 0,
                     "ps_used": 0, "ps_total": 0}
         self.mem2 = {}
@@ -1076,6 +1077,8 @@ class App:
                 self.volume = (_as_int(kv.get("vol"), 0) * 100 + 63) // 127
             self.stream = _as_int(kv.get("stream"), 0)
             self.playing = _as_int(kv.get("playing"), 0)
+            if "lhdc_avail" in kv:
+                self.lhdc_available = kv.get("lhdc_avail") == "1"
             self.link_state = "connected" if self.connected else "idle"
             if self.connected and not self.slot_manual:
                 self.selected_slot = self.cur_slot or self.selected_slot or 1
@@ -1174,7 +1177,7 @@ class App:
                 self.log("未找到 USBPods PipeWire 节点，无法自动切主机格式")
                 return
             fmt = "S16LE" if bits == 16 else "S24LE"
-            self.log(f"耳机需要 USB {rate // 1000}k/{bits}bit，请求电脑重采样")
+            self.log(f"请求主机 USB {rate // 1000}k/{bits}bit（电脑重采样到该格式）")
             payload = ('{ "params": [ "audio.format", "%s", "audio.rate", %d ] }'
                        % (fmt, rate))
             try:
@@ -1353,6 +1356,7 @@ class App:
                               else getattr(self, "_last_open_error", None)),
                 },
                 "auto_host": self.auto_host,
+                "features": {"lhdc": bool(self.lhdc_available)},
                 "bt_mode": self.bt_mode,
                 "tx_mode": self.tx_mode,
                 "selected_slot": effective_slot,
@@ -1801,6 +1805,8 @@ class App:
             return False, "未知音质模式 / Unknown quality mode"
         with self.lock:
             caps = set(self.slots[slot].get("caps") or ())
+            if not self.lhdc_available:
+                caps.discard("LHDC")
             current = (
                 self.codec if slot == self.cur_slot else
                 ("LHDC" if "LHDC" in caps else

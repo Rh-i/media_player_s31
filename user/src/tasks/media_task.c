@@ -1,6 +1,6 @@
 /**
  * @file media_task.c
- * @brief 媒体播放任务（CPU0）— 当前执行 SD/AAC 文件解码与输出。
+ * @brief 媒体播放任务（CPU1）— 执行 SD 文件解码与输出。
  */
 
 #include "tasks/task.hpp"

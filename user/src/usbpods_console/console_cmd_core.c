@@ -109,7 +109,7 @@ bool console_cmd_core(const char *line)
         const int ldac_live = 0;
         const int ldac_mode = 0;
 #endif
-        console_printf("status: connected=%d handle=0x%04x slot=%u mac=%s codec=%u vol=%u volpct=%u ldac=%d ldac_mode=%d stream=%d playing=%d\r\n",
+        console_printf("status: connected=%d handle=0x%04x slot=%u mac=%s codec=%u vol=%u volpct=%u ldac=%d ldac_mode=%d stream=%d playing=%d lhdc_avail=%d\r\n",
                        get_a2dp_connected_flag() ? 1 : 0,
                        a2dp_source_con_handle(),
                        (unsigned)pair_slots_cur(),
@@ -120,7 +120,13 @@ bool console_cmd_core(const char *line)
                        ldac_live,
                        ldac_mode,
                        check_is_streaming() ? 1 : 0,
-                       a2dp_source_is_playing() ? 1 : 0);
+                       a2dp_source_is_playing() ? 1 : 0,
+#ifdef HAVE_LHDC
+                       1
+#else
+                       0
+#endif
+                       );
         return true;
     }
 

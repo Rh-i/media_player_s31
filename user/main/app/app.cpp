@@ -54,10 +54,12 @@ Status app_init(void)
   ESP_LOGI(TAG, "input mode=%s%s", input_mode_name(boot_mode),
            use_i2s ? "" : " (USB backend)");
 
-  /* 统一双核基线：
-     - CPU0：USB/I2S/串口、控制台、设置、状态灯（系统/IO 任务）
-     - CPU1：Controller、BTstack、全部编码任务（SBC/AAC/AAC-ELD/LDAC/LHDC）
-       与硬件 ASRC 任务；LHDC 热路径已全量放 IRAM，编码任务事件驱动等待 */
+  /* 双核布局：
+     - CPU0：USB TinyUSB/中断、控制台、设置、状态灯（系统/IO 任务）
+     - CPU1：全部音频输出/处理：Controller、BTstack、全部编码任务
+       （SBC/AAC/AAC-ELD/LDAC/LHDC）、硬件 ASRC、SD 媒体解码/写出任务、
+       USB/I2S 有线路由任务；音频任务在 CPU1 统一调度，无蓝牙时也由
+       有线输出路径使用 CPU1。 */
   const BaseType_t created = xTaskCreatePinnedToCore(
       status_led_task, "status_led", 2048, &bsp_led, 2, nullptr, 0);
   if (created != pdPASS)
@@ -124,19 +126,19 @@ Status app_init(void)
     media_handle = xTaskCreateStaticPinnedToCore(
         media_task, "media",
         (configSTACK_DEPTH_TYPE)(kMediaTaskStackBytes / sizeof(StackType_t)),
-        nullptr, 3, s_media_task_stack, &s_media_task_tcb, 0);
+        nullptr, 3, s_media_task_stack, &s_media_task_tcb, 1);
   }
   if (media_handle == nullptr)
   {
     ESP_LOGW(TAG, "media PSRAM stack unavailable; using internal stack");
-    if (xTaskCreatePinnedToCore(media_task, "media", 16384, nullptr, 3, nullptr, 0) != pdPASS)
+    if (xTaskCreatePinnedToCore(media_task, "media", 16384, nullptr, 3, nullptr, 1) != pdPASS)
     {
       ESP_LOGE(TAG, "create media task failed");
       return Status::IO_ERROR;
     }
   }
   const BaseType_t i2s_in_created = xTaskCreatePinnedToCore(
-      i2s_input_task, "i2s_in", 8192, nullptr, 3, nullptr, 0);
+      i2s_input_task, "i2s_in", 8192, nullptr, 3, nullptr, 1);
   if (i2s_in_created != pdPASS)
   {
     ESP_LOGE(TAG, "create i2s input task failed");

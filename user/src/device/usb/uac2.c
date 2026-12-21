@@ -56,7 +56,7 @@ static _Atomic uint8_t current_bytes_per_sample = 3U;
 static _Atomic uint32_t s_req_rate;
 static _Atomic uint8_t  s_req_bits;
 
-static const uint32_t s_supported_rates[] = {16000U, 32000U, 44100U, 48000U, 88200U, 96000U};
+static const uint32_t s_supported_rates[] = {16000U, 32000U, 44100U, 48000U, 88200U, 96000U, 176400U, 192000U};
 #define N_SUPPORTED_RATES (sizeof(s_supported_rates) / sizeof(s_supported_rates[0]))
 
 /* ------------------------------------------------------------------ */
@@ -319,12 +319,15 @@ static bool clock_get_request(uint8_t rhport, audio_control_request_t const *req
             }
 
             static const uint32_t defaults[] = {
-                44100U, 48000U, 88200U, 96000U
+                44100U, 48000U, 88200U, 96000U, 176400U, 192000U
             };
-            audio_control_range_4_n_t(4) rangef;
+            /* Full-speed 端点带宽只够 96k/24；高速模式才公开 176.4/192k。 */
+            const uint8_t max_count = (tud_speed_get() == TUSB_SPEED_HIGH)
+                                          ? (uint8_t)(sizeof(defaults) / sizeof(defaults[0]))
+                                          : 4U;
+            audio_control_range_4_n_t(6) rangef;
             uint8_t count = 0U;
-            for (uint8_t i = 0U;
-                 i < (uint8_t)(sizeof(defaults) / sizeof(defaults[0])); ++i)
+            for (uint8_t i = 0U; i < max_count; ++i)
             {
                 rangef.subrange[count].bMin = (int32_t)defaults[i];
                 rangef.subrange[count].bMax = (int32_t)defaults[i];
@@ -369,6 +372,10 @@ static bool clock_set_request(uint8_t rhport, audio_control_request_t const *req
                 supported = true;
                 break;
             }
+        }
+        if (supported && requested > 96000U && tud_speed_get() != TUSB_SPEED_HIGH)
+        {
+            supported = false;
         }
         /* 不再拒绝“与 codec 请求不同”的 rate。主机侧 PipeWire 可能
            被 TUI 强制到一个旧采样率（例如 AirPods 留下的 44.1k）；

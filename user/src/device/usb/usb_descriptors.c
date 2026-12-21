@@ -67,7 +67,7 @@ static uint8_t const desc_hid_report[] =
     TUD_HID_REPORT_DESC_CONSUMER(HID_REPORT_ID(1)),
 };
 
-/* 高速：音频 96k/24bit 612 B / bInterval=1（1 ms），CDC bulk 512 B。 */
+/* 高速：音频 HS 最高 192k/24bit（每微帧 144 B），端点上限 612 B / bInterval=1；CDC bulk 512 B。 */
 static uint8_t const desc_configuration_hs[] =
 {
     TUD_CONFIG_DESCRIPTOR(1, ITF_NUM_TOTAL, 0, CONFIG_TOTAL_LEN, 0x00, 250),
@@ -81,7 +81,7 @@ static uint8_t const desc_configuration_hs[] =
                        sizeof(desc_hid_report), EPNUM_HID, 8, 6),
 };
 
-/* 全速 other-speed：音频 96k/24bit 612 B / bInterval=1，CDC bulk 64 B。 */
+/* 全速 other-speed：音频最高 96k/24bit（576 B/ms，612 B 上限）/ bInterval=1；CDC bulk 64 B。 */
 static uint8_t const desc_configuration_fs[] =
 {
     TUD_CONFIG_DESCRIPTOR(1, ITF_NUM_TOTAL, 0, CONFIG_TOTAL_LEN, 0x00, 250),

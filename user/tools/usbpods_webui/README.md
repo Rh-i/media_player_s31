@@ -53,6 +53,8 @@ py user\tools\usbpods_webui\usbpods_webui.py --port COM5
   LHDC 最高 96k/24，96k 固定 24-bit，16-bit 只用于 44.1/48k；耳机只在
   高采样率报 16-bit 时，固件会请求主机改用 48k/16。主机仍发 16-bit 且采样率
   一致时，固件对 24-bit 编码做 S16→S24 位深扩展兜底；采样率不一致则触发重配。
+
+- **LHDC 编译开关**：固件默认 `CONFIG_USBPODS_ENABLE_LHDC=n`，此时 `status: lhdc_avail=0`，页面自动隐藏 LHDC 编码行、码率/采样率/位深/包型项以及包含 LHDC 的高码率提示；重新编译并启用 LHDC 后页面自动恢复显示（旧固件没有 `lhdc_avail` 字段时按支持处理）。
 - **TX 功率**：自动 / 4 / 8 / 12 / 14 / 18 dBm。
 - **音量**：0–100%，AVRCP 绝对音量，Linux 下与 PipeWire 主机音量同步。
 - **主机格式**：Linux 收到 `EVT USBREQ` 后自动调用 `pw-cli` /
@@ -61,9 +63,9 @@ py user\tools\usbpods_webui\usbpods_webui.py --port COM5
   连接与设备信息；顶部和连接操作行都有断开/一键重连。
 - **详细参数**：
   - **概览**：信号链、CPU、编码耗时/超时、丢样、PCM 槽位、传输速率。
-  - **媒体与外设**：顶栏 sticky 常驻；详细参数为「概览 / 诊断 / 媒体」三页；原「编码设置」页已并入「媒体」页的「蓝牙编码与格式」两栏面板（左：编码与格式；右：当前连接 + 发射/主机格式；不再显示底部设备管理；不改变文字大小）。顶部紧凑“媒体路由”总控为左输入（`UAC2` / `I2S + UART` / `SD 卡`）右输出（`蓝牙 A2DP` / `有线 I2S`），显示输入/输出 kHz/bit、蓝牙 codec 状态与策略告警；`UAC2` 仅作为总控输入选项，无独立面板。4 个面板（蓝牙编码、I2S+UART、SD、有线 I2S）按单列纵向排列并可手动折叠/展开，默认全展开，状态存 `localStorage`（`usbpods.media.collapsed.v1`），轮询/切换不会自动折叠；整体高度/内边距更紧凑。SD 卡挂载/面包屑目录浏览/分段读取/WAV、FLAC、MP3、AAC(ADTS)、M4A(MP4 AAC) 播放；I2S0 输入与 UART1 格式协商；有线目标采样率/位深可选（Auto 跟随输入；高于输入的采样率禁用；只降不升，蓝牙仅 44.1k→48k 例外）。动作：`sd_mount`、`sd_umount`、`sd_ls`、`sd_read`、`media_play`、`media_stop`、`route_select_input`、`route_select_output`、`route_set_format`、`i2s_in_start`、`i2s_in_sync`、`i2s_in_stop`、`i2s_in_read`、`i2s_out_start`、`i2s_out_stop`、`i2s_out_vol`、`i2s_out_tone`、`uart1_init`、`uart1_send`、`uart1_read`、`media_refresh`。
+  - **媒体与外设**：顶栏 sticky 常驻；详细参数为「概览 / 诊断 / 媒体」三页；原「编码设置」页已并入「媒体」页的「蓝牙编码与格式」两栏面板（左：编码与格式；右：当前连接 + 发射；UAC2 主机输入格式已移入路由输入区并支持 176.4/192k；不再显示底部设备管理；不改变文字大小）。顶部紧凑“媒体路由”总控为左输入（`UAC2` / `I2S + UART` / `SD 卡`）右输出（`蓝牙 A2DP` / `有线 I2S`），显示输入/输出 kHz/bit、蓝牙 codec 状态与策略告警；`UAC2` 仅作为总控输入选项，无独立面板。4 个面板（蓝牙编码、I2S+UART、SD、有线 I2S）按单列纵向排列并可手动折叠/展开，默认全展开，状态存 `localStorage`（`usbpods.media.collapsed.v1`），轮询/切换不会自动折叠；整体高度/内边距更紧凑。SD 卡挂载/面包屑目录浏览/分段读取/WAV、FLAC、MP3、AAC(ADTS)、M4A(MP4 AAC) 播放；I2S0 输入与 UART1 格式协商；有线目标采样率/位深可选（Auto 跟随输入；高于输入的采样率禁用；只降不升，蓝牙仅 44.1k→48k 例外）。动作：`sd_mount`、`sd_umount`、`sd_ls`、`sd_read`、`media_play`、`media_stop`、`route_select_input`、`route_select_output`、`route_set_format`、`i2s_in_start`、`i2s_in_sync`、`i2s_in_stop`、`i2s_in_read`、`i2s_out_start`、`i2s_out_stop`、`i2s_out_vol`、`i2s_out_tone`、`uart1_init`、`uart1_send`、`uart1_read`、`media_refresh`。
   - **诊断**：SRAM/IRAM/PSRAM/NVS（含动态 PCM 槽位池大小）、固件诊断命令（tasks/stats/btinfo/codec/store/slots/status）、主机日志、音频 trace；支持标记、暂停、导出、清空。
-  - **蓝牙编码与格式（位于媒体页）**：编码开关、LDAC/LHDC 码率与格式、TX 功率、主机格式、设备管理、当前连接。
+  - **蓝牙编码与格式（位于媒体页）**：编码开关、LDAC/LHDC 码率与格式、TX 功率、设备管理、当前连接；UAC2 主机输入格式在路由输入区独立配置。
 - **实时指标**：USB 速率/位深/声道、编码格式、流 kbps 或 SBC bitpool、
   CPU0/CPU1、SRAM/IRAM/PSRAM/NVS、`tx_pkts` / `push_drops` / `send_fails`。
 - **诊断**：诊断页按钮可直接读取 `tasks`（核心/优先级/CPU/栈）、`stats`、`store`、

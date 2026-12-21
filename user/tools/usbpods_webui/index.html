@@ -481,6 +481,18 @@
   .route-format b { font-weight: 600; white-space: nowrap; }
   .route-format-sub { font-size: 10px; color: var(--muted); line-height: 1.4; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .route-flow { display: grid; place-items: center; height: 12px; color: var(--accent); font-size: 15px; line-height: 1; }
+  .route-host-format {
+    margin-top: 10px; padding: 9px 11px;
+    border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2);
+  }
+  .route-host-format .config-field {
+    padding: 0; border: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 7px 10px;
+  }
+  .route-host-format .config-field .fl { margin: 0; flex: 0 0 auto; }
+  .route-host-format .config-field .seg { flex: 1 1 300px; }
+  .route-host-format .config-field .seg button { min-height: 26px; font-size: 9.5px; }
+  .route-host-format .config-field .auto-host { margin-top: 0; }
+  .route-host-format .config-field .hint { flex: 1 1 100%; margin-top: 0; }
   .route-note {
     display: flex; align-items: flex-start; gap: 8px; margin-top: 12px; padding: 8px 11px;
     border: 1px solid var(--line); border-radius: 9px; background: var(--surface-2);
@@ -882,6 +894,7 @@
             </div>
           </div>
         </div>
+        <div id="route-host-format" class="route-host-format" hidden></div>
         <div id="route-note" class="route-note" hidden></div>
       </section>
 
@@ -1003,7 +1016,7 @@
           <button class="btn small media-collapse" type="button" data-media-collapse="wired" aria-expanded="true">▾ 收起 <span class="en">Collapse</span></button>
         </div>
         <div class="group-body" data-media-panel-body="wired">
-          <div class="media-hint"><span class="zh">I2S1 TX · BCLK=GPIO54 / WS=GPIO55 / DOUT=GPIO56（master，最高 192k/24）。目标采样率高于输入时拒绝输出，不升采样。</span><span class="en">I2S1 TX on GPIO54/55/56 (master, up to 192k/24). No upsampling.</span></div>
+          <div class="media-hint"><span class="zh">I2S1 TX · 当前测试固件 BCLK=GPIO43 / WS=GPIO44 / DOUT=GPIO45，MCLK=GPIO35（Rev B 副机正式为 54/55/56；master，最高 192k/24）。目标采样率高于输入时拒绝输出，不升采样。</span><span class="en">I2S1 TX on GPIO43/44/45 + MCLK GPIO35 (test config; Rev B uses 54/55/56; master, up to 192k/24). No upsampling.</span></div>
           <div class="media-form">
             <label class="media-field"><span>目标采样率 <span class="en">Target rate</span></span>
               <select class="media-input" id="i2s-out-rate"><option value="0" selected>跟随输入 / Auto</option><option value="44100">44.1 kHz</option><option value="48000">48 kHz</option><option value="88200">88.2 kHz</option><option value="96000">96 kHz</option><option value="176400">176.4 kHz</option><option value="192000">192 kHz</option><option value="32000">32 kHz</option><option value="16000">16 kHz</option><option value="8000">8 kHz</option></select>
@@ -1106,6 +1119,8 @@
     { label: "48k/16", rate: 48000, bits: 16 },
     { label: "48k/24", rate: 48000, bits: 24 },
     { label: "96k/24", rate: 96000, bits: 24 },
+    { label: "176.4k/24", rate: 176400, bits: 24 },
+    { label: "192k/24", rate: 192000, bits: 24 },
   ];
 
   const TRACE_EVENTS = {
@@ -1968,10 +1983,13 @@
   function renderCodec(s) {
     const slot = selectedSlotOf(s);
     const caps = slot ? (slot.caps || []) : [];
-    const supported = (name) => name === "SBC" || caps.length === 0 || caps.includes(name);
+    const lhdcBuilt = !s.features || s.features.lhdc !== false;
+    const supported = (name) =>
+      (name !== "LHDC" || lhdcBuilt) &&
+      (name === "SBC" || caps.length === 0 || caps.includes(name));
     const cfg = s.cfg && s.cfg_slot === s.selected_slot ? s.cfg : null;
     const cfgSig = cfg ? JSON.stringify(cfg) : "none";
-    const sig = `${s.selected_slot}|${slot ? slot.used : false}|${cfgSig}|${(caps || []).join(",")}|${s.auto_host}|${s.tx_mode}|${s.link && s.link.connected}|${s.link && s.link.codec}|${(s.metrics || {}).codec_rate}|${(s.metrics || {}).codec_bits}`;
+    const sig = `${s.selected_slot}|${slot ? slot.used : false}|${cfgSig}|${(caps || []).join(",")}|${s.features ? s.features.lhdc : ""}|${s.auto_host}|${s.tx_mode}|${s.link && s.link.connected}|${s.link && s.link.codec}|${(s.metrics || {}).codec_rate}|${(s.metrics || {}).codec_bits}`;
     if (sig === lastCodecSig) return;
     lastCodecSig = sig;
     if (!slot || !slot.used) {
@@ -2022,24 +2040,11 @@
     const txHtml = configField("发射功率", "Transmit power", "tx", TX_MODES, cfg.tx, true,
       (v) => v === "auto" ? `<span class="zh">自动</span><span class="en">Auto</span>` : String(v) + " dBm");
 
-    let hostHtml = "";
-    if (s.platform && s.platform.host_control) {
-      const hostButtons = HOST_FORMATS.map((f) =>
-        `<button type="button" data-host-rate="${f.rate}" data-host-bits="${f.bits}">${f.label}</button>`).join("");
-      hostHtml = `<div class="config-field"><div class="fl"><span class="zh">主机输入格式</span><span class="en">Host input format</span></div>
-        <div class="seg">${hostButtons}</div>
-        <label class="auto-host"><input type="checkbox" id="auto-host" ${s.auto_host ? "checked" : ""}> <span class="bi"><span class="zh">自动切换主机格式</span><span class="en">Auto-select host format</span></span></label>
-        <div class="hint"><span class="zh">收到固件格式请求后会通过 PipeWire 调整主机格式。</span><span class="en">Adjusts the PipeWire host format when the firmware requests it.</span></div></div>`;
-    } else {
-      hostHtml = `<div class="config-field"><div class="fl"><span class="zh">主机输入格式</span><span class="en">Host input format</span></div>
-        <div class="hint"><span class="zh">请在 Windows 声音设置中选择 USBPods S31 的采样率和位深。</span><span class="en">Select the USBPods S31 sample rate and bit depth in Windows sound settings.</span></div></div>`;
-    }
-
     const anyHiRes = supported("LHDC") || supported("LDAC");
     const fixedNote = !anyHiRes
       ? `<div class="hint"><span class="zh">当前耳机没有可调的高码率选项；只显示它支持的编码。</span></div>`
       : (!lhdcOn && !ldacOn
-        ? `<div class="hint"><span class="zh">开启 LHDC 或 LDAC 后，可在这里调整码率、采样率和位深。</span></div>`
+        ? `<div class="hint"><span class="zh">开启 ${lhdcBuilt ? "LHDC 或 " : ""}LDAC 后，可在这里调整码率、采样率和位深。</span></div>`
         : "");
     const left = groupHtml("编码与格式", "Codec & format",
       `<div class="group-body"><div class="codec-list">${rows}</div>${fixedNote}</div>` + fieldHtml);
@@ -2056,7 +2061,7 @@
       kvRow("位深", "Bit depth", s.link && s.link.connected ? `${(s.metrics || {}).codec_bits || "?"} bit` : "--") +
       lhdcActive + ldacActive);
 
-    const output = groupHtml("发射与主机", "Transmit & host", txHtml + hostHtml);
+    const output = groupHtml("发射", "Transmit", txHtml);
 
     el("codec-panels").innerHTML = `<div class="codec-columns"><div class="codec-col">${left}</div><div class="codec-col">${active}${output}</div></div>`;
   }
@@ -2202,6 +2207,38 @@
         meta += ` · 有线 out=${r.usb_out || 0} drop=${r.usb_drop || 0} ur=${r.usb_ur || 0} err=${r.usb_err || 0}`;
       }
       el("route-input-meta").textContent = meta;
+    }
+
+    // UAC2 host format belongs to the input side, independent of Bluetooth codec.
+    const hostBox = el("route-host-format");
+    if (hostBox) {
+      if (src !== "usb") {
+        hostBox.hidden = true;
+        hostBox.dataset.sig = "";
+        hostBox.innerHTML = "";
+      } else {
+        const hostControl = !!(s.platform && s.platform.host_control);
+        const hostSig = `${usbRate}|${usbBits}|${s.auto_host ? 1 : 0}|${hostControl ? 1 : 0}`;
+        if (hostBox.dataset.sig !== hostSig) {
+          let hostHtml = "";
+          if (hostControl) {
+            const hostButtons = HOST_FORMATS.map((f) => {
+              const active = (usbRate === f.rate && usbBits === f.bits) ? "active" : "";
+              return `<button type="button" class="${active}" data-host-rate="${f.rate}" data-host-bits="${f.bits}">${f.label}</button>`;
+            }).join("");
+            hostHtml = `<div class="config-field"><div class="fl"><span class="zh">UAC2 主机输入格式</span><span class="en">UAC2 host input format</span></div>
+              <div class="seg">${hostButtons}</div>
+              <label class="auto-host"><input type="checkbox" id="auto-host" ${s.auto_host ? "checked" : ""}> <span class="bi"><span class="zh">自动切换主机格式</span><span class="en">Auto-select host format</span></span></label>
+              <div class="hint"><span class="zh">仅设置电脑端 UAC2 输入格式；与蓝牙编码和有线输出格式相互独立。UAC2 最高 192k/24。</span><span class="en">Sets only the PC-side UAC2 input format; independent of Bluetooth codec and wired output format. UAC2 supports up to 192k/24.</span></div></div>`;
+          } else {
+            hostHtml = `<div class="config-field"><div class="fl"><span class="zh">UAC2 主机输入格式</span><span class="en">UAC2 host input format</span></div>
+              <div class="hint"><span class="zh">请在 Windows 系统声音设置中选择 USBPods S31 的采样率和位深；UAC2 最高 192k/24，与蓝牙编码/有线输出格式相互独立。</span><span class="en">Select the USBPods S31 sample rate and bit depth in Windows sound settings; UAC2 up to 192k/24, independent of Bluetooth codec and wired output.</span></div></div>`;
+          }
+          hostBox.innerHTML = hostHtml;
+          hostBox.dataset.sig = hostSig;
+        }
+        hostBox.hidden = false;
+      }
     }
 
     // Bluetooth codec panel header summary (moved into Media tab)

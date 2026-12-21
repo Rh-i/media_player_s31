@@ -1,6 +1,6 @@
 /**
  * @file i2s_input_task.c
- * @brief CPU0 媒体路由任务：外部 I2S0 输入路由 + USB→有线 I2S1 轮询。
+ * @brief CPU1 音频路由任务：外部 I2S0 输入路由 + USB→有线 I2S1 轮询。
  */
 
 #include "tasks/task.hpp"
