@@ -347,7 +347,7 @@ class SourceInvariantTests(unittest.TestCase):
         self.assertIn("192k/24", html)
         self.assertIn("HOST_RATES = (44100, 48000, 88200, 96000, 176400, 192000)", py)
         app = self.read("user/main/app/app.cpp")
-        self.assertIn("s_media_task_tcb, 1)", app)
+        self.assertIn("s_media_task_tcb, 0)", app)
         self.assertIn('i2s_input_task, "i2s_in", 8192, nullptr, 3, nullptr, 1', app)
         self.assertIn("wired_writer_task, \"media_i2s\"", self.read(
             "user/src/device/audio/media_player.c"))
