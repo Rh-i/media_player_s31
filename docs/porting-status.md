@@ -2,6 +2,8 @@
 
 本文档记录 `media_player_s31` 从 `usbpods_s31` 移植到 WT9932S31-TINY 开发板的当前进度、引脚分配、代码改动和验证结果。
 
+> **硬件方案已定稿（2026-12-22）**：最终双板方案为上下两块 PCB + 两颗 36P（2×18）0.4mm BTB（BTB-T 上边 / BTB-L 左边），S31 模组顺时针旋转90°；无上板 IO 扩展；GPIO55/56/57 = AMOLED_EN/TOUCH_RST/SD_CD；GPIO58–61 暂不使用。完整引脚/上下板/BTB/复用与复位表见 [docs/pinout.xlsx](pinout.xlsx)，总览见 [companion-board-plan.md](companion-board-plan.md) 与 [screen-subsystem-schematic.md](screen-subsystem-schematic.md)。本文中的开发板测试记录保留为历史/当前固件验证参考，最终硬件以 xlsx 为准。
+
 ## 1. 一句话总结
 
 - 已把 `usbpods_s31` v1.0.9 的完整 ESP-IDF 工程导入 `media_player_s31`，并同步了 `usbpods_s31` v1.0.10 的蓝牙发送包队列调整。
@@ -37,55 +39,39 @@
 
 ## 3. 引脚分配
 
-开发板：WT9932S31-TINY（模组 WT0132S31-S1，ESP32-S31，16 MB Flash + 32 MB PSRAM）。
-以下引脚均可通过 `main/Kconfig.projbuild` 修改默认值。
+### 3.1 最终双板硬件方案（定稿，详见 docs/pinout.xlsx）
 
-| GPIO | 功能 | 方向 / 模式 | 配置项 / 代码位置 | 当前验证 |
-|---|---|---|---|---|
-| 0 / 1 | 未使用（DVP 摄像头 SCCB 预留） | — | — | — |
-| 2 / 3 / 4 | MPU6050 专用 LP_I2C0 SCL/SDA + INT（副机规划，RTCIO） | 开漏/输入 | 见 `docs/screen-subsystem-schematic.md` | 当前开发板未使用 |
-| 16 / 17 / 18 | GTW623 专用 I2C0 SCL/SDA + INT（副机规划，紧邻 QSPI 屏幕） | 开漏/输入 | 见 `docs/screen-subsystem-schematic.md` | 当前开发板未使用 |
-| 38 / 39 / 40 | 编码器 A/B/S 直连（副机规划，PCNT + 按键） | 输入 | 见 `docs/screen-subsystem-schematic.md` | 当前开发板未使用 |
-| 46 / 47 / 48 | TCA9555 专用 I2C1 SDA/SCL + INT（副机规划，16-bit 0x20，16/16 用满） | 开漏/输入 | 见 `docs/screen-subsystem-schematic.md` | 当前开发板未接 TCA9555 |
-| 49 | I2S0 输入 BCLK | 输入/输出（默认从机，可切主机） | `CONFIG_MEDIA_I2S_IN_BCLK_GPIO` | 已配置并启动，无外部音源 |
-| 50 | I2S0 输入 WS | 同上 | `CONFIG_MEDIA_I2S_IN_WS_GPIO` | 同上 |
-| 51 | I2S0 输入 DIN | 输入 | `CONFIG_MEDIA_I2S_IN_DIN_GPIO` | 同上 |
-| 52 | UART1 TX | 输出到外部设备 | `CONFIG_MEDIA_UART_EXT_TX_GPIO` | 已初始化，可发送 |
-| 53 | UART1 RX | 输入 | `CONFIG_MEDIA_UART_EXT_RX_GPIO` | 已初始化 |
-| 43 | I2S1 输出 BCLK（当前测试固件；<47） | 输出（主机） | `CONFIG_MEDIA_I2S_OUT_BCLK_GPIO=43` | 当前测试默认；杜邦线接 CS4344 SCLK；Rev B 正式规划为 GPIO54 |
-| 44 | I2S1 输出 WS（当前测试固件；<47） | 输出 | `CONFIG_MEDIA_I2S_OUT_WS_GPIO=44` | 当前测试默认；接 CS4344 LRCLK；Rev B 正式规划为 GPIO55 |
-| 45 | I2S1 输出 DOUT（当前测试固件；<47） | 输出到外部 DAC/耳放 | `CONFIG_MEDIA_I2S_OUT_DOUT_GPIO=45` | 当前测试默认；接 CS4344 SDIN；Rev B 正式规划为 GPIO56 |
-| 35 | I2S1 MCLK（可选，副机/开发板 CS4344 测试） | 输出 | `CONFIG_MEDIA_I2S_OUT_MCLK_GPIO=35` | 新固件默认启用；Rev B CS43131 为主机时可悬空 |
-| 57 | 空闲 / BV6820A SWIRE 测试点预留（副机规划） | — | 见 `docs/screen-subsystem-schematic.md` | 当前开发板未使用 |
-| 42 | 电池 ADC（副机规划） | ADC1_CH0 | 见 `docs/companion-board-plan.md` | 当前开发板未使用 |
-| 38 | 旋钮编码器 A | PCNT 输入 | `CONFIG_MEDIA_ENC_A_GPIO=38` | 新固件默认启用，外接编码器后待测 |
-| 39 | 旋钮编码器 B | PCNT 输入 | `CONFIG_MEDIA_ENC_B_GPIO=39` | 同上 |
-| 40 | 旋钮编码器按键 S | 输入（低有效） | `CONFIG_MEDIA_ENC_S_GPIO=40` | 同上 |
-| 19 | WS2812 状态灯（单颗，当前开发板）；副机规划 AMOLED_EN→BV6820A | RMT 输出 | `CONFIG_USBPODS_LED_GPIO=19` | 启动日志正常 |
-| 20 | SDMMC slot0 D0 | 双向（固定 IOMUX） | `sd_card.c` | 卡未确认插入，挂载超时 |
-| 21 | SDMMC slot0 D1 | 双向（固定 IOMUX） | `sd_card.c` | 同上 |
-| 22 | SDMMC slot0 D2 | 双向（固定 IOMUX） | `sd_card.c` | 同上 |
-| 23 | SDMMC slot0 D3 | 双向（固定 IOMUX） | `sd_card.c` | 同上 |
-| 24 | SDMMC slot0 CLK | 输出（固定 IOMUX） | `sd_card.c` | 同上 |
-| 25 | SDMMC slot0 CMD | 双向（固定 IOMUX） | `sd_card.c` | 同上 |
-| 33 / 34 | FUSB 专用 USB Serial/JTAG 焊盘（副机规划：拉到 FUSB USB-C） | 调试/烧录/日志 | 不由 GPIO 配置 | 当前开发板 FUSB 烧录、日志正常 |
-| 58 / 59 | UART0 TX/RX（副机规划：原 CH343P 已删除，空闲/测试点） | — | 当前开发板 UART0 默认控制台脚 | 当前开发板未接 CH343P |
-| 模块 40/41（HUSB） | 产品 USB_DP/DM | High-Speed USB OTG | TinyUSB UAC2+CDC+HID | 枚举正常 |
-| 61 | BOOT 键 | 下载 strap | 不由代码占用 | 系统启动正常 |
+- **结构**：上下两块 PCB（约 38×51 mm）正面对贴；**BTB-T 上边 36P（2×18）0.4mm**、**BTB-L 左边 36P（2×18）0.4mm**；WT0132S31-S1 模组在下板正面居中靠上并**顺时针旋转 90°**。
+- **BTB-T（上边）**：高速 10 根（IIC2 GPIO3/4、IIC1 GPIO6/7、QSPI6 GPIO9–14；每根 A 信号/B 正对 GND）+ 列11 整列 GND 隔离 + 慢速 6 根（A12 SW_WAKE GPIO2、B12 TOUCH_INT GPIO5、A13 LCD_RESX GPIO8、B13 AMOLED_EN GPIO55、A14 TOUCH_RST GPIO56、B14 SD_CD GPIO57）+ +3V3_DISP×3（A15/B15/A16）+ GND×17。
+- **BTB-L（左边）**：I2S1 GPIO15–19（A1–A5）、SDIO GPIO20–25（A6–A11）、LCD_TE GPIO35（A12），每根信号 B 排正对 GND；+3V3_AUD×2（A13/B13）、VSYS_SW（A14）、+3V3_SD×2（B14/A15）；GND×19。
+- **模组电源脚**：pin28=GND、pin29/30=3V3、pin31=GND，不收入 BTB，直接接模块电源/地铜皮。
+- **上板**：2.4" AMOLED（QSPI SPI2 固定 IO_MUX GPIO9–14；RESX=GPIO8；TE=GPIO35；AMOLED_EN=GPIO55；IM[1:0]=10）、51P FPC、BV6820A、GTW623 触摸（IIC1 GPIO6/7 + INT GPIO5 + RST GPIO56）、microSD（SDIO GPIO20–25 + SD_CD GPIO57）、ES8389（I2S1 GPIO15–19 + IIC2 GPIO3/4，地址 0x10；AVDD=+3V3_DAC，DVDD/PVDD=+3V3_AUD；3.5mm 耳机座 + 模拟麦）、上板电源管理（限流/eFuse + TPS7A2033 + 去耦）；**无上板 IO 扩展芯片**。
+- **下板**：S31、BTB-T/BTB-L、FUSB（GPIO33/34→模组 pin35/36，USB Serial/JTAG）、HUSB（模组 pin33/34 USB_DP/DM）、SH1.0-8P（GPIO43–48：I2S0 MCLK/BCLK/WS/DIN + UART1 TX/RX，下板正面右侧靠上）、按钮/编码器（A/B=GPIO38/39）、IPEX 天线（pin63，旋转后右边靠上）、TCA9555 0x20（IIC2 + INT=GPIO40；P00=BACK_BTN、P11=BTN1、P12=BTN2、P15=ENC_S、P10=STAT_LED、P07=USB_VBUS_DET、P06=PMIC_IRQ 可选）、MPU6050 0x68（IIC2，无 INT）、BQ24075 + TPS63802 + 电池座 + SW_PWR/Q1、GPIO42=BAT_ADC（100k/100k+0.1µF）、GPIO0/1=32.768kHz 晶振。
+- **其他 GPIO**：GPIO2=SW_WAKE（经 BTB-T A12）；GPIO36/37=strap（GPIO37 10k 上拉保持高选 USB Serial/JTAG）；GPIO49–54 空闲（49–53 clean HP；54 原 pad JTAG MTDO）；**GPIO58–61 暂不使用**（原 UART0 TXD/RXD、boot/download strap，不接 BTB）；GPIO56/57 同 55 原 pad JTAG，默认 eFuse JTAG 源=USB Serial/JTAG，pad JTAG 不启用，复位默认无内部上下拉，由外部 100k/3.3k/10k 电阻决定。
+- **GPIO 统计**：62 GPIO = **42 已分配（跨板 BTB 28 + 下板本地 14）+ 12 空闲 + 8 保留/NC**；模组 64 脚 = 54 GPIO + 10 专用脚。
+- **电源**：下板 BQ24075 + TPS63802；上板 +3V3_DISP（600–800mA）、+3V3_AUD（300–500mA）、+3V3_SD（300mA）限流；TPS7A2033 由 VSYS_SW（BTB-L A14）产生 +3V3_DAC 供 ES8389 AVDD。
+- 详细逐脚/复位/复用/BTB 及上板/下板信号连接见 [docs/pinout.xlsx](pinout.xlsx)。
 
-说明：
+### 3.2 当前 WT9932S31-TINY 开发板测试固件引脚（sdkconfig 默认，Kconfig 可改）
 
-- SD 卡由开发板 3.3 V 供电，SD pad 使用片上 LDO channel 1 输出 1.8 V；开发板没有 CD/WP 引脚。
-- I2S0 默认角色为 **slave**（由外部设备提供 BCLK/WS），也可以运行时切换 master：`i2s in role master|slave`。
-- I2S1 当前开发板测试固件为 master（接 CS4344）；Rev B 副机规划为 slave（BCLK/WS 来自 CS43131）。
-- 引脚已按 `docs/companion-board-plan.md` / `docs/pinout.html` / `docs/screen-subsystem-schematic.md` 重分配：
-  - QSPI AMOLED（450×600 RGB888，RM690B0）：GPIO8=CSX、GPIO9=SCLK、GPIO10–13=D0–D3、GPIO14=RESX、GPIO15=TE、GPIO19=AMOLED_EN；无背光 PWM
-  - 三路 I2C：I2C0 GTW623 触摸独占 GPIO16/17/18（紧邻 QSPI 屏幕）；I2C1 TCA9555 独占 GPIO46/47/48；LP_I2C0 MPU6050 + CS43131 共用 GPIO2/3 + MPU INT4（RTCIO；CS43131 默认 MCU I2C 配置，RST/INT=TCA P13/P14）
-  - 编码器直连 GPIO38/39/40（PCNT + 按键），不再走 TCA9555
-  - TCA9555（16-bit，0x20）46/47/48（SDA/SCL/INT），P00–P07/P10–P17 全部用满；I2S0 输入 49/50/51、UART1 52/53、Rev B 规划 I2S1 54/55/56（I2S1 从机 ↔ CS43131）、GPIO57 空闲/SWIRE 预留；电池 ADC 42；开发板 GPIO46–57 在 U5（未焊接）/DVP 区域，需焊接 U5 或引线。**当前无屏测试固件** 临时把 I2S1 输出改到 GPIO43/44/45（均 <47）用于杜邦线接 CS4344，MCLK=GPIO35；正式副机板再改回 54/55/56（menuconfig 或 sdkconfig.defaults.local 修改 `CONFIG_MEDIA_I2S_OUT_*`）。
-- 规划中：GPIO33/34 为 FUSB 专用焊盘（USB Serial/JTAG → USB-C）；GPIO35 为 I2S1 MCLK（测试默认启用）；GPIO43/44/45 当前测试固件临时用于 I2S1 输出（正式规划为备用）；安全空闲脚为 GPIO5/57/58/59（GPIO36/37/60 为 strap，其中 GPIO37 必须 10k 上拉保持高选 FUSB，不作普通安全余量）；IO61 BOOT
-- 副机 I2C 诊断固件：`user/src/device/periph/i2c_buses.[ch]`（三路懒初始化：bus0 touch I2C0 16/17/18；bus1 TCA9555 I2C1 47/46/48；bus2 LP_I2C0 2/3/4）与控制台 `i2c` 命令（`scan`/`get`/`set`）已加入并可构建；`i2s out` 新增可选 MCLK（默认 GPIO35）
-- 旧 USBPods 板使用的第二个 LED 脚 GPIO37 本板不驱动（`CONFIG_USBPODS_LED_GPIO_ALT=-1`）。
+以下为当前开发板固件默认配置，**不代表最终双板硬件**；正式板打样后按最终方案修改 Kconfig/sdkconfig：
+
+| GPIO | 当前开发板测试用途 | 配置项/说明 |
+|---|---|---|
+| 20–25 | SDMMC slot0 D0–D3/CLK/CMD | `sd_card.c` 固定 IOMUX；开发板 3.3V 供电 |
+| 49 / 50 / 51 | I2S0 RX BCLK / WS / DIN | `CONFIG_MEDIA_I2S_IN_*_GPIO`；默认 slave，可切 master |
+| 52 / 53 | UART1 TX / RX | `CONFIG_MEDIA_UART_EXT_*_GPIO` |
+| 43 / 44 / 45 / 35 | I2S1 TX BCLK / WS / DOUT / MCLK（测试固件） | `CONFIG_MEDIA_I2S_OUT_*_GPIO`；方便接 CS4344；**最终硬件 I2S1 为 GPIO15–19（ES8389）** |
+| 38 / 39 / 40 | 编码器 A / B / 按键 S（测试固件） | `CONFIG_MEDIA_ENC_*_GPIO`；**最终硬件 A/B=38/39，S=TCA P15** |
+| 19 | WS2812 状态灯（开发板） | `CONFIG_USBPODS_LED_GPIO=19` |
+| 16 / 17 / 18 | 测试 I2C0（触摸诊断） | `CONFIG_MEDIA_I2C0_*`；**最终硬件触摸 IIC1=GPIO6/7 + INT GPIO5** |
+| 46 / 47 / 48 | 测试 I2C1（SDA/SCL/INT） | `CONFIG_MEDIA_I2C1_*`；**最终硬件 IIC2=GPIO3/4，TCA9555 INT=GPIO40** |
+| 2 / 3 / 4 | 测试 LP I2C（SCL/SDA/INT） | `CONFIG_MEDIA_I2C_LP_*`；诊断用；最终硬件 GPIO2=SW_WAKE，GPIO3/4=IIC2 |
+| 33 / 34 | FUSB USB1P1_DN/DP（模组 pin35/36） | USB Serial/JTAG 烧录/日志 |
+| 模块 pin33/34 | HUSB USB_DP/DM | High-Speed USB OTG（UAC2+CDC+HID） |
+| 61 | BOOT 键/下载 strap（开发板） | 当前开发板按钮；**最终硬件 GPIO61 暂不使用，保留 strap 说明** |
+
+说明：当前测试固件的三路 I2C（GPIO16/17/18、46/47/48、2/3/4）、I2S0 49/50/51、UART1 52/53、I2S1 43/44/45+35 仅用于开发板 bring-up/诊断；最终双板引脚见 3.1 与 `pinout.xlsx`。
 
 ## 4. 已实现的功能模块
 
@@ -289,7 +275,7 @@ idf.py -p /dev/serial/by-id/usb-Espressif_USB_JTAG_serial_debug_unit_*-if00 flas
 - **验证**：上板验证 SD FLAC 24/96、WAV 16/44、MP3、M4A 44.1 播放；SD→BT 96k→48k 降采样、44.1k→48k 例外、24→16/16→24；SD→有线 96k/24 直通、48k/16 降采样、44.1k 16→24 填充、目标高于输入（192k/24、48k/16）拒绝静音；USB→有线 48k/16 直通、16k/16 降采样、96k/24 目标拒绝；I2S 输入切源/切 sink 状态；主机 20 项单测与 JS 语法检查通过。
 
 
-## 14. AAC-ELD SD 播放断音修复与引脚连续分组（2026-12-18）
+## 14. AAC-ELD SD 播放断音修复与引脚连续分组（2026-12-18，历史记录；最终硬件见 pinout.xlsx）
 
 - **AAC-ELD 断音定位**：SD 播放（M4A/FLAC 等）以 240 帧整块推 BT 时，480 样本 slot 的提交间隔在 5–11 ms 抖动；AAC-ELD 编码批处理因此偶发只凑到 1–2 个 AU、25 ms 超时提前发包，发生 2AU 包/30–44 ms 包间隔，耳机端表现为断音/锯齿停顿。硬件 ASRC 任务（CPU1 优先级 8）还会抢占 AAC-ELD 编码任务（优先级 6）。
 - **修复**：
@@ -298,20 +284,7 @@ idf.py -p /dev/serial/by-id/usb-Espressif_USB_JTAG_serial_debug_unit_*-if00 flas
   - BT 输出节拍增加约 25 ms 预填提前量（仅蓝牙 sink），吸收 SD 读取/解码抖动；
   - AAC-ELD 编码批处理超时 25→60 ms，不再因 25 ms 抖动提前发 2AU 包；编码任务优先级 6→8；保持 3 AU/包。
   - 验证：M4A/96k FLAC 长播统计 p2(AU 包) 由 1–16/100 降到 0/100，`push_drops=0`、`send_fails=0`，文件 30s 完整播完。
-- **引脚分组（连续 GPIO46–57 + QSPI AMOLED）**：外部低速/音频扩展聚合在 U5 的连续 12 脚 GPIO46–57，屏幕改 QSPI 4-lane：
-  - QSPI AMOLED：CSX=GPIO8、SCLK=GPIO9、D0–D3=GPIO10–13（SPI2_HOST GPIO matrix）；RESX=GPIO14、TE=GPIO15、AMOLED_EN=GPIO19；IM[1:0]=10
-  - 触摸 GTW623 专用 I2C0：SCL=GPIO16、SDA=GPIO17、INT=GPIO18（紧邻 QSPI 屏幕）
-  - MPU6050 + CS43131 共用 LP_I2C0：SCL=GPIO2、SDA=GPIO3、MPU INT=GPIO4（RTCIO，`LP_I2C_NUM_0`；CS43131 RST/INT=TCA P13/P14）
-  - 编码器直连：A=GPIO38、B=GPIO39、S=GPIO40（PCNT + 按键）
-  - TCA9555（16-bit 0x20）专用 I2C1：SDA=GPIO46、SCL=GPIO47、INT=GPIO48；P00–P07/P10–P17 全部用满
-  - I2S0 输入：BCLK=GPIO49、WS=GPIO50、DIN=GPIO51
-  - UART1：TX=GPIO52、RX=GPIO53
-  - I2S1（Rev B 正式，从机 ↔ CS43131）：BCLK=GPIO54、WS=GPIO55、DOUT=GPIO56；**当前无屏测试固件临时配置**：BCLK=GPIO43、WS=GPIO44、DOUT=GPIO45、MCLK=GPIO35（均 <47，杜邦线接 CS4344）
-  - GPIO57 空闲/BV6820A SWIRE 0Ω(DNP) 预留；电池 ADC=GPIO42（ADC1_CH0）
-  - USB：FUSB 使用 GPIO33/34（USB1P1_DN/DP 焊盘）→ FUSB USB-C（USB Serial/JTAG）；HUSB 专用 40/41 → USB-C；删除 UART0 + CH343P，GPIO58/59 释放为空闲/测试点；GPIO37 上拉保持高选 FUSB
-  - `docs/pinout.html` / `docs/companion-board-plan.md` / `docs/screen-subsystem-schematic.md` 已同步；固件 Kconfig 当前默认 I2S1=43/44/45 + MCLK=35（测试）、编码器=38/39/40，副机 Rev B 再切回 54/55/56（触摸 I2C0 固定 16/17/18）。
-
-- **引脚复核**：QSPI GPIO8–13 走 SPI2 GPIO matrix（80 MHz 目标，首板实测）；GPIO46–57 无 strapping 脚、无 SD（20–25）/Flash（26–32）/RTC（0/1）冲突；GPIO47 已从固定脚表修正为矩阵脚；GPIO54–57 为原 pad JTAG（MTDO/MTCK/MTDI/MTMS），本方案使用 FUSB USB Serial/JTAG，需保持 USB2JTAG strap（GPIO37 不拉低）后作为普通 GPIO/I2S（GPIO57 预留 SWIRE）；三路 I2C 各自独立上拉：I2C0 触摸独占（GPIO16/17）、I2C1 TCA9555 独占（GPIO46/47）、LP_I2C0 MPU6050+CS43131 共用（GPIO2/3，RTCIO 仅 GPIO0–7 可用；CS43131 默认 MCU I2C 配置）；电池 ADC 使用 GPIO42（ADC1_CH0），分压须 ≤3.3 V。QSPI 屏直连 51-pin FPC、不使用转接板，单板尽量不跨板。当前开发板驱动快速测试（I2S1 192k/24 测试音字节计数、I2S0 启停/读取、UART1 发送）未变，实物波形/电平待接线验证。
+- **引脚分组（历史记录，已废弃）**：该阶段曾按单板集成、三路 I2C、CS43131、连续 GPIO46–57 等过渡方案规划；**已被 2026-12-22 最终双板方案取代**。最终引脚见 [docs/pinout.xlsx](pinout.xlsx) 与本文第 3.1 节：上下两块 PCB + 两颗 36P BTB（BTB-T 上边 / BTB-L 左边）、模组顺时针旋转90°、无上板 IO 扩展、ES8389、GPIO55/56/57=AMOLED_EN/TOUCH_RST/SD_CD、GPIO58–61 暂不使用。
 
 ## 15. LDAC 内部 RAM 优化与 LHDC 可选编译（2026-12-19）
 

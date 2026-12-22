@@ -169,6 +169,12 @@ class SourceInvariantTests(unittest.TestCase):
     def read(self, rel: str) -> str:
         return (ROOT / rel).read_text(encoding="utf-8")
 
+    def read_pinout_xlsx(self) -> str:
+        import zipfile
+        path = ROOT / "docs" / "pinout.xlsx"
+        with zipfile.ZipFile(path) as zf:
+            return "\n".join(zf.read(n).decode("utf-8", "ignore") for n in zf.namelist() if n.endswith(".xml"))
+
     def test_hci_handle_sentinel_not_zero(self) -> None:
         src = self.read("user/src/device/bt/btstack_avdtp_source.c")
         self.assertNotIn("s_con_handle == 0U", src)
@@ -370,49 +376,51 @@ class SourceInvariantTests(unittest.TestCase):
         self.assertIn("Rev B 副机正式为 54/55/56", html)
         self.assertIn("I2S0 RX on GPIO49/50/51", html)
         self.assertIn("UART1 · TX=GPIO52 / RX=GPIO53", html)
-        pinout = self.read("docs/pinout.html")
-        for token in ('["GPIO46","I2C1_SDA"', '["GPIO47","I2C1_SCL"',
-                      '["GPIO48","EXP_INT"', '["GPIO49","I2S0_BCLK"',
-                      '["GPIO50","I2S0_WS"', '["GPIO51","I2S0_DIN"',
-                      '["GPIO52","UART1_TX"', '["GPIO53","UART1_RX"',
-                      '["GPIO54","I2S1_BCLK"', '["GPIO55","I2S1_WS"',
-                      '["GPIO56","I2S1_DOUT"'):
+        pinout = self.read_pinout_xlsx()
+        for token in ("目录", "方案说明", "芯片方位图", "上板_模块清单", "上板_信号连接",
+                      "下板_模块清单", "下板_信号连接", "电源轨", "BTB汇总", "GPIO49-57复用",
+                      "ADC1_CH3_P", "ADC2_CH3_P", "45 kΩ", "WPU/WPD", "EFUSE_JTAG_SEL_ENABLE",
+                      "默认功能 / 复位状态", "本身需要什么", "可配置什么（复用）", "UART0_TXD（F0）", "strapping",
+                      "BTB-T_上边36P", "BTB-L_左边36P", "S31_62GPIO", "模组64P",
+                      "接口_SH1.0-8P", "接口_TCA9555", "接口_ES8389", "接口_AMOLED触摸", "接口_USB_Strap",
+                      "BTB-T", "BTB-L", "36P", "2×18",
+                      "左边（BTB-L）", "上边（BTB-T）", "下边 · 左→右：pin33 → pin48",
+                      "T:B13", "L:A1", "不进BTB",
+                      "LCD D3", "LCD CSX", "LCD RESX", "LCD TE",
+                      "IIC1 SCL", "IIC1 SDA", "TOUCH INT", "IIC2 SCL", "IIC2 SDA",
+                      "I2S1 MCLK", "I2S1 DIN", "SD D0",
+                      "I2S0 MCLK", "UART1 RX", "ENC A", "ENC B", "SW_WAKE",
+                      "AMOLED_EN", "TOUCH_RST", "SD_CD"):
             self.assertIn(token, pinout)
+        self.assertFalse((ROOT / "docs" / "pinout.html").exists())
 
     def test_qspi_amoled_pinout_and_schematic(self) -> None:
-        pinout = self.read("docs/pinout.html")
-        for token in ('["GPIO8","LCD_CSX"', '["GPIO9","LCD_SCLK"',
-                      '["GPIO10","LCD_D0"', '["GPIO11","LCD_D1"',
-                      '["GPIO12","LCD_D2"', '["GPIO13","LCD_D3"',
-                      '["GPIO14","LCD_RESX"', '["GPIO15","LCD_TE"',
-                      '["GPIO16","TOUCH_SCL"', '["GPIO17","TOUCH_SDA"',
-                      '["GPIO18","TOUCH_INT"', '["GPIO19","AMOLED_EN"',
-                      '["GPIO2","I2C_LP_SCL"', '["GPIO3","I2C_LP_SDA"',
-                      '["GPIO4","IMU_INT"', '["GPIO38","ENC_A"',
-                      '["GPIO39","ENC_B"', '["GPIO40","ENC_S"',
-                      '["GPIO33","FUSB_DN"', '["GPIO34","FUSB_DP"',
-                      '["GPIO37","USB2JTAG_SEL"',
-                      '["TCA P03","AMOLED_IC_OK"', '["TCA P15","CHG_CE"',
-                      '["TCA P17","CHG_EN2"', '["GPIO35","I2S1_MCLK"',
-                      "44 + 10 + 08 = 62"):
+        pinout = self.read_pinout_xlsx()
+        for token in ("WT0132S31-S1", "BTB-T", "BTB-L", "36P", "0.4mm",
+                      "顺时针旋转90°", "pin28–31 不进 BTB",
+                      "SPI2", "IO_MUX", "QSPI", "AMOLED_EN", "raw GPIO",
+                      "TCA9555", "SH1.0-8P", "IPEX", "上板电源管理",
+                      "GPIO49", "pin28=GND", "pin63=ANT", "USB1P1",
+                      "GPIO42", "VDDPST_SD", "GPIO38", "GPIO39",
+                      "FUSB DN", "FUSB DP", "BOOT", "IIC1 SCL", "IIC1 SDA"):
             self.assertIn(token, pinout)
         for stale in ("RGB565", "ST7701S", "BL_PWM", "TCA P20", "TCA P27",
-                      '["GPIO58","UART0_TX"', '["GPIO59","UART0_RX"',
-                      "I2C1 / MPU6050 + TCA9555"):
+                      "CS43131", "BTB-LCD", "BTB-AUDIO", "BTB-SD",
+                      "SH1.0-5P", "三 BTB", "扩展 0x21", "BTB-B"):
             self.assertNotIn(stale, pinout)
         schematic = self.read("docs/screen-subsystem-schematic.md")
-        for token in ("AM240M450600ZS", "RM690B0", "GTW623", "BV6820AWBC",
-                      "IM[1:0]=10", "SPI2_HOST", "GPIO8–13", "21,600 B",
+        for token in ("AM240M450600ZS", "RM690B0", "GTW623", "BV6820A",
+                      "IM[1:0]=10", "SPI2", "IO_MUX", "GPIO9–14", "21,600 B",
                       "810,000 B/帧", "33,888 B", "PSRAM", "TCA9555",
-                      "BQ24075", "CS43131", "MPU6050 + CS43131", "GPIO16",
-                      "GPIO38", "PCNT", "0x20", "USB_VBUS_DET", "LP_I2C_NUM_0",
-                      "专用 I2C0", "不使用转接板", "单板"):
+                      "BQ24075", "ES8389", "MPU6050", "GPIO55", "GPIO56",
+                      "GPIO57", "GPIO58–61 暂不使用", "0x20", "USB_VBUS_DET",
+                      "IIC1", "IIC2", "不使用转接板", "双板定稿"):
             self.assertIn(token, schematic)
         plan = self.read("docs/companion-board-plan.md")
-        for token in ("TCA9555", "GPIO38/39/40", "QSPI", "FUSB",
-                      "USB1P1_DN/DP", "不再使用 UART0 + CH343P",
-                      "LP_I2C0", "专用 I2C0", "MPU6050 + CS43131",
-                      "不使用转接板", "不跨板"):
+        for token in ("BTB-T", "BTB-L", "36P（2×18）", "QSPI", "FUSB",
+                      "USB1P1_DN/DP", "ES8389", "GPIO55", "GPIO56",
+                      "GPIO57", "GPIO58–61 暂不使用", "TCA9555", "MPU6050",
+                      "IIC1", "IIC2", "不使用转接板", "BTB 不承受 SD/耳机插拔力"):
             self.assertIn(token, plan)
         cfg = self.read("sdkconfig.defaults.esp32s31")
         for token in ("CONFIG_MEDIA_ENC_A_GPIO=38",

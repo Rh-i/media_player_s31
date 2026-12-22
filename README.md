@@ -11,10 +11,10 @@
   - USB 音频输入（HUSB UAC2）
 - 输出（两类）：
   - 蓝牙 A2DP 输出
-  - 有线音频（当前开发板 I2S1 TX 到外部 DAC/耳放；副机方案 I2S1 从机 ↔ CS43131）+ UART1 控制/状态
-- 开发板保留 FUSB（USB Serial/JTAG，烧录/日志）与 HUSB（产品 USB：UAC2+CDC+HID）；副机方案直接将 FUSB 的 USB1P1_DN/DP（64-pin 符号 35/36，GPIO33/34 焊盘）拉出到独立 USB-C，不再需要 UART0 + CH343P，GPIO58/59 释放
-- 先用外接旋钮编码器测试控制；带屏副机方案：QSPI AMOLED 450×600 RGB888（RM690B0/GTW623）、BV6820A、TCA9555、CS43131、BQ24075，后续接入
-- 副机文档：[docs/companion-board-plan.md](docs/companion-board-plan.md)、[docs/screen-subsystem-schematic.md](docs/screen-subsystem-schematic.md)、[docs/pinout.html](docs/pinout.html)
+  - 有线音频（最终双板硬件：I2S1 → 上板 ES8389 内置耳放 → 3.5mm 耳机座；当前开发板测试用外部 I2S DAC/耳放）+ UART1 控制/状态
+- 开发板保留 FUSB（USB Serial/JTAG，烧录/日志）与 HUSB（产品 USB：UAC2+CDC+HID）；最终双板硬件将 FUSB 的 USB1P1_DN/DP（模组 pin35/36，GPIO33/34 焊盘）拉到独立 USB-C，不再使用 UART0 + CH343P，GPIO58/59 释放（当前暂不使用）
+- 先用外接旋钮编码器测试控制；最终双板硬件：2.4" QSPI AMOLED 450×600 RGB888（RM690B0/GTW623）、BV6820A、ES8389（音频/耳放）、TCA9555（下板）、MPU6050、BQ24075/TPS63802，两颗 36P 0.4mm BTB 连接上下板
+- 硬件方案文档：[docs/pinout.xlsx](docs/pinout.xlsx)（最终引脚分配，唯一准绳）、[docs/companion-board-plan.md](docs/companion-board-plan.md)、[docs/screen-subsystem-schematic.md](docs/screen-subsystem-schematic.md)
 
 ## 当前状态
 
@@ -34,22 +34,42 @@
 - **SD 播放流畅性修复**：媒体文件使用 16 KiB 内部 DMA 缓冲（`media_io`）替代 picolibc 默认 128 B stdio 缓冲，WAV/FLAC/MP3 改缓冲回调、M4A 连续帧不再逐帧 `fseek`；30 s 96k/24 WAV→LDAC 96k/24 完整播放，`push_drops=0`、`send_fails=0`
 - 尚未实现：旋钮编码器交互、外部 I2S 输入超过 192k 的降采样
 
-## 开发板引脚（开发板默认，Kconfig 可改）
+## 开发板引脚（当前 WT9932S31-TINY 测试固件默认，Kconfig 可改）
 
-- SDMMC slot0 4-bit：D0=IO20, D1=IO21, D2=IO22, D3=IO23, CLK=IO24, CMD=IO25；片上 LDO1 1.8 V；板上 3.3 V 供电
-- I2S0 输入（RX）：BCLK=IO49, WS=IO50, DIN=IO51（默认 slave，可配 master，最高 192k/24，可通过 UART1 协调外部源采样率）
-- I2S1 输出（TX，到外部 DAC/耳放）：**当前开发板测试固件** BCLK=IO43, WS=IO44, DOUT=IO45, MCLK=IO35（master，最高 192k/24；全部 <47，便于杜邦线接 CS4344；Rev B 副机正式规划仍为 IO54/55/56）
-- 副机 QSPI AMOLED（AM240M450600ZS，RM690B0，450×600 RGB888）：CSX=GPIO8、SCLK=GPIO9、D0–D3=GPIO10–13（SPI2_HOST GPIO matrix，目标 80 MHz）、RESX=GPIO14、TE=GPIO15、AMOLED_EN=GPIO19；IM[1:0]=10，无背光 PWM，亮度用 RM690B0 0x51
-- 副机触摸 GTW623：**专用 I2C0** SCL=GPIO16/SDA=GPIO17/INT=GPIO18（紧邻 QSPI 屏幕引脚，靠近 QSPI FPC 布局）、RST=TCA9555 P04（默认 3.3V + 预留 1.8V 电平转换 footprint，自行兼容处理）
-- 副机三路 I2C：I2C0=GTW623 触摸独占（GPIO16/17/18）；I2C1=TCA9555 独占（GPIO46/47/48）；LP_I2C0=MPU6050 + CS43131 共用（GPIO2/3 + MPU INT4，RTCIO，`LP_I2C_NUM_0`；CS43131 默认 MCU I2C 配置，0x30–0x33 / 0x68–0x69）
-- 副机结构：尽量单板集成、不跨板；QSPI 屏直接 51-pin FPC 到主板，不使用转接板
-- 外设引脚连续分组（Rev B 正式规划）：外部扩展集中在 **GPIO46–57**：TCA9555（专用 I2C1 SDA=46/SCL=47/INT=48，16-bit 0x20，16/16 用满：低速按键/状态/触摸复位/CS43131/BQ24075）→ I2S0 输入（49/50/51）→ UART1（TX=52/RX=53）→ I2S1（54/55/56，I2S1 从机 ↔ CS43131）；GPIO57 空闲/SWIRE 0Ω(DNP) 预留；电池 ADC 在 GPIO42，均在 U5/DVP 2x9 区域，便于排线。**当前无屏测试固件临时把 I2S1 输出改到 GPIO43/44/45 + MCLK GPIO35，不使用 U5 上 >47 的引脚。**
-- UART1（外部控制/状态）：TX=IO52, RX=IO53
-- 旋钮编码器：固件默认已设 GPIO38/39/40 直连（A/B PCNT 正交计数 + S 按键），不再走 TCA9555；外接编码器后可用 `enc` 测试
-- 副机外设诊断：控制台新增 `i2c` 命令（`i2c` / `i2c scan [0|1|2|all] [speed]` / `i2c get <bus> <addr_hex> <reg_hex> [len]` / `i2c set ...`），三路 I2C 懒初始化，可用外置模块 + 杜邦线测试；GPIO35 可选输出 I2S1 MCLK（CS4344 测试）
-- WS2812：IO19（单颗）；BOOT：IO61；FUSB/HUSB 见开发板说明
-- 开发板 WT9932S31-TINY 的 GPIO46–57 位于 U5（DVP 2x9 排针，未焊接）/DVP FPC 区域，使用 I2S0/I2S1/UART1 需焊接 U5 或从焊盘引线
-- 完整引脚规划见 [docs/pinout.html](docs/pinout.html) 与 [docs/companion-board-plan.md](docs/companion-board-plan.md)
+> 以下是**当前开发板测试固件**默认引脚，不代表最终双板硬件；最终硬件方案见
+> [docs/pinout.xlsx](docs/pinout.xlsx) 和下文“最终双板硬件方案（定稿）”。
+
+- SDMMC slot0 4-bit：D0=IO20, D1=IO21, D2=IO22, D3=IO23, CLK=IO24, CMD=IO25；开发板 3.3V 供电
+- I2S0 输入（RX）：BCLK=IO49, WS=IO50, DIN=IO51（当前测试固件默认；默认 slave，可配 master，最高 192k/24）
+- I2S1 输出（TX，外接 DAC/耳放测试）：**当前测试固件** BCLK=IO43, WS=IO44, DOUT=IO45, MCLK=IO35（master，最高 192k/24；均 <47，便于杜邦线接 CS4344）
+- UART1（开发板测试）：TX=IO52, RX=IO53
+- 旋钮编码器（开发板测试）：A=GPIO38、B=GPIO39、S=GPIO40（PCNT + 按键）；外接编码器后可用 `enc` 测试
+- 双板测试诊断：控制台 `i2c` 命令（`i2c` / `i2c scan` / `i2c get` / `i2c set`）；当前测试固件仍保留三路 I2C 配置（见 `sdkconfig.defaults.esp32s31`），正式双板按最终方案改为 IIC1/IIC2 两路
+- WS2812：IO19（单颗，开发板）；BOOT：IO61；FUSB/HUSB 见开发板说明
+- 开发板 WT9932S31-TINY 的 GPIO46–57 位于 U5（DVP 2x9 排针，未焊接）/DVP FPC 区域，使用 I2S0/UART1 等测试脚需焊接 U5 或从焊盘引线
+
+## 最终双板硬件方案（定稿）
+
+> 完整逐脚定义、BTB 脚位、上下板连接、GPIO 复位/复用说明见 [docs/pinout.xlsx](docs/pinout.xlsx)；
+> 方案总览见 [docs/companion-board-plan.md](docs/companion-board-plan.md)，屏幕/音频/TCA 网络表见 [docs/screen-subsystem-schematic.md](docs/screen-subsystem-schematic.md)。
+
+- **结构**：上下两块 PCB（约 38×51 mm）正面对贴，两颗 **36P（2×18）0.4 mm BTB**：**BTB-T 在上边、BTB-L 在左边**；下板 S31 模组（WT0132S31-S1）居中靠上并**顺时针旋转 90°**。
+- **BTB-T 上边 36P**：高速组 10 根（IIC2 GPIO3/4、IIC1 GPIO6/7、QSPI6 GPIO9–14，每根 B 排正对 GND）+ 列 11 整列 GND 隔离 + 慢速组 6 根（SW_WAKE GPIO2、TOUCH_INT GPIO5、LCD_RESX GPIO8、AMOLED_EN GPIO55、TOUCH_RST GPIO56、SD_CD GPIO57）+ +3V3_DISP×3 + GND×17。
+- **BTB-L 左边 36P**：I2S1 GPIO15–19、SDIO GPIO20–25、LCD_TE GPIO35（每根信号 B 排正对 GND）+ +3V3_AUD×2、VSYS_SW、+3V3_SD×2 + GND×19。
+- **模组 pin28–31**（GND/3V3/3V3/GND）不收入 BTB，直接接模组电源/地铜皮。
+- **上板内容**：2.4" AMOLED 正面粘接；背面 51P FPC、BV6820A、GTW623 触摸、microSD 卡座、ES8389 + 3.5mm 耳机座 + 模拟麦、上板电源管理（限流/eFuse + TPS7A2033 + 去耦）；**无上板 IO 扩展芯片**。
+- **下板内容**：S31、BTB-T/BTB-L、FUSB/HUSB USB-C、SH1.0-8P（I2S0+UART1，下板正面右侧靠上）、按钮/编码器、IPEX 天线、TCA9555 0x20、MPU6050 0x68（无 INT）、BQ24075、TPS63802、电池座、SW_PWR/Q1。
+- **最终引脚分配**（完整表见 xlsx）：
+  - QSPI AMOLED：SPI2 固定 IO_MUX GPIO9–14（D3=9、CSX=10、D0=11、SCLK=12、D1=13、D2=14）；RESX=GPIO8；TE=GPIO35；AMOLED_EN=GPIO55；TOUCH_RST=GPIO56；SD_CD=GPIO57。
+  - IIC1 触摸：GPIO6/7 + TOUCH_INT GPIO5；IIC2 其他：GPIO3/4（下板 TCA9555 0x20 + MPU6050 0x68；上板 ES8389 0x10）。
+  - ES8389：I2S1 MCLK=15、BCLK=16、LRCK=17、DOUT=18、DIN=19；IIC2 地址 0x10；AVDD=+3V3_DAC，DVDD/PVDD=+3V3_AUD。
+  - SDIO：GPIO20–25（上板 SD 卡座）；SD_CD=GPIO57。
+  - 下板本地：GPIO0/1 32k 晶振；FUSB GPIO33/34（模组 pin35/36）；HUSB 模组 pin33/34（USB_DP/DM）；编码器 A/B=GPIO38/39；TCA_INT=GPIO40；BAT_ADC=GPIO42；SH1.0-8P=GPIO43–48（I2S0 MCLK/BCLK/WS/DIN + UART1 TX/RX）；GPIO36/37/60/61 strap。
+  - 空闲/暂不使用：GPIO49–54 空闲（49–53 clean HP；54 pad JTAG MTDO）；**GPIO58–61 暂不使用**（原 UART0/BOOT strap，不接 BTB）。
+  - 统计：42 已分配（跨板 BTB 28 + 下板本地 14）+ 12 空闲 + 8 保留/NC。
+- **电源**：下板 BQ24075 + TPS63802 提供 VSYS_SW/系统电源；上板限流/eFuse 产生 +3V3_DISP（600–800mA）、+3V3_AUD（300–500mA）、+3V3_SD（300mA）；TPS7A2033 从 VSYS_SW 产生 +3V3_DAC 供 ES8389 AVDD。
+- **射频**：模组 pin63=ANT；顺时针旋转90°后位于模组右边靠上，IPEX 外置天线，50Ω 匹配。
+- **GPIO55–57 注意**：原 pad JTAG MTCK/MTDI/MTMS；默认 eFuse JTAG 源为 USB Serial/JTAG（GPIO37 10k 上拉保持高），不启用 pad JTAG；内部弱上/下拉（约45kΩ）复位默认关闭，复位电平由外部 100k/3.3k/10k 电阻决定。
 
 ## 构建与烧录
 
@@ -84,6 +104,6 @@ idf.py -p /dev/serial/by-id/usb-Espressif_USB_JTAG_serial_debug_unit_*-if00 flas
 
 - [docs/product-plan.md](docs/product-plan.md)：三源两输出需求与路由规划
 - [docs/porting-notes.md](docs/porting-notes.md)：移植基线、共享改动、开发板验证与下一步
-- [docs/companion-board-plan.md](docs/companion-board-plan.md)：方屏副机硬件方案（后续）
-- [docs/pinout.html](docs/pinout.html)：可交互的 ESP32-S31 64-pin 副机引脚图
+- [docs/companion-board-plan.md](docs/companion-board-plan.md)：最终双板硬件方案（定稿）
+- [docs/pinout.xlsx](docs/pinout.xlsx)：最终双板引脚分配表（BTB / 上下板 / GPIO / 模组64P / 复用与复位 / 接口）— **唯一准绳**
 - `user/docs/`：从 USBPods 迁入的布局、开发环境、测试与审查文档（仍以 USB 声卡为主）

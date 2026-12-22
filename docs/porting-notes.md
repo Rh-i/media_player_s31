@@ -1,5 +1,8 @@
 # 移植与开发板验证记录
 
+> **硬件方案定稿提示（2026-12-22）**：最终双板硬件方案见 [pinout.xlsx](pinout.xlsx) 与 [companion-board-plan.md](companion-board-plan.md)：两块 PCB + 两颗 36P（2×18）0.4mm BTB（BTB-T 上边 / BTB-L 左边），S31 模组顺时针旋转90°；无上板 IO 扩展；GPIO55/56/57=AMOLED_EN/TOUCH_RST/SD_CD；GPIO58–61 暂不使用。本文历史测试记录中的开发板测试引脚仅用于 WT9932S31-TINY bring-up，不代表最终硬件。
+
+
 ## 基线来源
 
 - 来源仓库：`usbpods_s31`，初始基线 commit `b03726b`（v1.0.9；tag `v1.0.9` = `354382f`）
@@ -30,21 +33,25 @@
 
 - UAC2 独立输入格式与 CPU1 音频布局（2026-12-21）：恢复 UAC2 HS 176.4/192k 支持（`s_supported_rates`、Clock Source 6 档、控制缓冲 96 B、EP 软件缓冲 2448 B；全速模式仍限制 96k）；`audio_route_request_format()` 仅在 UAC2→蓝牙路径接受 codec 请求，切到有线时清除主机格式请求，`usbpods_usb_format_changed()` 也仅在 sink=BT 时触发蓝牙重连对齐，避免蓝牙 codec 把 UAC2→有线主机格式拉回 48k/16；WebUI 将“UAC2 主机输入格式”从蓝牙编码面板移到路由输入区并增加 176.4k/24、192k/24（Windows 走系统声音设置）。双核布局：`media_task`（SD 解码）固定 CPU0；`i2s_input_task`、`media_i2s` 写出任务及蓝牙编码任务固定 CPU1；USB TinyUSB/中断、控制台、设置、状态灯留 CPU0。任务实测：`media` core=0、`i2s_in` core=1；UAC2→有线播放时 CPU0≈5–8%、CPU1≈4–8%。UAC2 HS 枚举范围为 `44100,48000,88200,96000,176400,192000`；WebUI 路由输入区提供主机格式控件，Windows 走系统声音设置。
 
-## 开发板：WT9932S31-TINY
+## 开发板：WT9932S31-TINY（当前测试固件记录）
 
 - 模组 WT0132S31-S1，ESP32-S31，16 MB Flash + 32 MB PSRAM
 - FUSB J2 = USB Serial/JTAG（烧录/日志）；HUSB J1 = High-Speed USB OTG（UAC2+CDC+HID）
-- 副机方案将 FUSB（USB1P1_DN/DP，64-pin 符号 35/36，引脚表 GPIO33/34 焊盘）直接引到独立 USB-C 作 USB Serial/JTAG；删除外置 UART0 + CH343P，GPIO58/59 释放为空闲/测试点；HUSB 仍为模块专用 40/41 产品口；GPIO37 需上拉保持高选 FUSB
-- WS2812 IO19；BOOT IO61；SDMMC slot0 IO20–25（4-bit），片上 LDO channel 1 1.8 V
-- 本阶段使用的扩展引脚（Kconfig 可改）：
+- 开发板保留：WS2812 IO19；BOOT IO61；SDMMC slot0 IO20–25（4-bit）
+- 当前测试固件使用的扩展引脚（Kconfig 可改，**非最终双板引脚**）：
   - I2S0 RX：BCLK IO49 / WS IO50 / DIN IO51（默认 slave，可由控制台/配置改 master）
-  - I2S1 TX：当前测试固件 BCLK IO43 / WS IO44 / DOUT IO45 / MCLK IO35（master；均 <47，杜邦线接 CS4344；Rev B 正式规划仍 54/55/56）
+  - I2S1 TX：BCLK IO43 / WS IO44 / DOUT IO45 / MCLK IO35（master；均 <47，便于杜邦线接 CS4344）
   - UART1：TX IO52 / RX IO53（默认 115200 8N1）
-  - 编码器：固件默认已改为 MCU GPIO38/39/40 直连（`CONFIG_MEDIA_ENC_A/B/S_GPIO=38/39/40`，A/B=PCNT 正交输入，S=按键），不再走 TCA9555；外接编码器后 `enc` 可读
-  - 诊断：新增 `user/src/device/periph/i2c_buses.[ch]` + 控制台 `i2c` 命令（scan/get/set，三路 I2C 懒初始化）；I2S1 新增可选 MCLK `CONFIG_MEDIA_I2S_OUT_MCLK_GPIO=35`（CS4344 测试）
-  - 三路 I2C：GTW623 触摸独占 = I2C0 GPIO16/17 + INT18（紧邻 QSPI 屏幕）；TCA9555 独占 = I2C1 GPIO46/47/48；MPU6050 + CS43131 共用 = LP_I2C0 GPIO2/3 + MPU INT4（RTCIO，`LP_I2C_NUM_0`；CS43131 默认 MCU I2C，RST/INT=TCA P13/P14）
-  - 副机 QSPI AMOLED（450×600 RGB888，RM690B0）：CSX=GPIO8、SCLK=GPIO9、D0–D3=GPIO10–13（SPI2_HOST GPIO matrix，目标 80 MHz）、RESX=GPIO14、TE=GPIO15、AMOLED_EN=GPIO19（BV6820A）；无背光 PWM；直连 51-pin FPC、不使用转接板，单板尽量不跨板；当前无屏测试固件临时将 I2S1 输出设为 GPIO43/44/45 + MCLK GPIO35（均 <47），Rev B 正式仍为 54/55/56
-  - 分组（连续 GPIO46–57）：TCA9555 专用 I2C1 46/47/48（SDA/SCL/INT，16-bit 0x20，P00–P07/P10–P17 全部用满）+ I2S0 输入 49/50/51 + UART1 52/53 + I2S1 54/55/56（I2S1 从机 ↔ CS43131）+ GPIO57 空闲/SWIRE 预留；电池 ADC 在 GPIO42；触摸 I2C0 GPIO16/17/18 靠近 QSPI 屏幕，MPU LP_I2C0 GPIO2/3 + INT4；以上已与 `docs/pinout.html` / `docs/companion-board-plan.md` / `docs/screen-subsystem-schematic.md` 对齐；开发板 GPIO46–57 在 U5（未焊接）/DVP FPC 区域
+  - 编码器：GPIO38/39/40（A/B PCNT 正交输入，S 按键）
+  - 诊断 I2C（测试固件三路懒初始化）：I2C0 GPIO16/17/18；I2C1 GPIO46/47/48；LP_I2C0 GPIO2/3/4（`i2c` 命令 scan/get/set）
+- **最终双板硬件（定稿）与开发板测试引脚不同**：完整定义见 `pinout.xlsx`；摘要：
+  - 上下两块 PCB（约 38×51mm），两颗 36P（2×18）0.4mm BTB：BTB-T 上边 / BTB-L 左边；模组顺时针旋转90°；模组 pin28–31 为 GND/3V3/3V3/GND，不收入 BTB。
+  - BTB-T：高速 10 根（IIC2 GPIO3/4、IIC1 GPIO6/7、QSPI6 GPIO9–14，每根 B 排正对 GND）+ 列11 GND 隔离 + 慢速 6 根（GPIO2 SW_WAKE、GPIO5 TOUCH_INT、GPIO8 LCD_RESX、GPIO55 AMOLED_EN、GPIO56 TOUCH_RST、GPIO57 SD_CD）+ +3V3_DISP×3 + GND×17。
+  - BTB-L：I2S1 GPIO15–19、SDIO GPIO20–25、LCD_TE GPIO35（均正对 GND）+ +3V3_AUD×2、VSYS_SW、+3V3_SD×2 + GND×19。
+  - 上板：2.4" AMOLED（RM690B0/AM240M450600ZS 450×600 RGB888，QSPI SPI2 固定 IO_MUX GPIO9–14；RESX=GPIO8；TE=GPIO35；AMOLED_EN=GPIO55；IM[1:0]=10，51P FPC）、BV6820A、GTW623（IIC1 GPIO6/7 + INT5 + RST GPIO56）、microSD（SDIO GPIO20–25 + SD_CD GPIO57）、ES8389（I2S1 GPIO15–19 + IIC2 GPIO3/4 地址0x10；AVDD +3V3_DAC via TPS7A2033；DVDD/PVDD +3V3_AUD；3.5mm 耳机座+模拟麦）、上板电源管理；无上板 IO 扩展。
+  - 下板：FUSB GPIO33/34（模组 pin35/36）、HUSB 模组 pin33/34 USB_DP/DM、SH1.0-8P GPIO43–48（I2S0 MCLK/BCLK/WS/DIN + UART1 TX/RX）、编码器 A/B GPIO38/39（S 经 TCA P15）、TCA9555 0x20（IIC2 + INT GPIO40）、MPU6050 0x68（IIC2，无 INT）、BQ24075、TPS63802、电池座、BAT_ADC GPIO42、32k 晶振 GPIO0/1、IPEX 天线 pin63（旋转后右边靠上）。
+  - 其他：GPIO36/37/60/61 strap（GPIO37 10k 上拉保持高选 USB Serial/JTAG）；GPIO49–54 空闲；**GPIO58–61 暂不使用**；GPIO55/56/57 原 pad JTAG，默认 eFuse JTAG 源=USB Serial/JTAG，pad JTAG 不启用，复位默认无内部上下拉，由外部 100k/3.3k/10k 电阻决定。
+  - 统计：62 GPIO = 42 已分配（BTB 28 + 下板本地 14）+ 12 空闲 + 8 保留/NC。
 
 ## 已完成的里程碑
 
