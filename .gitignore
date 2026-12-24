@@ -103,3 +103,4 @@ env_idf.sh
 
 # VS Code CMake Tools must not share the ESP-IDF build directory
 /.cmake-tools/
+amoled/

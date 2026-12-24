@@ -13,7 +13,7 @@
 - **音频**：ES8389，I2S1（GPIO15–19）+ IIC2（GPIO3/4，地址 0x10）+ 耳机座 + 模拟麦。
 - **SD 卡**：SDIO GPIO20–25 + SD_CD GPIO57 + +3V3_SD。
 - **IO 扩展**：取消上板 I2C IO 扩展；TCA9555（0x20）仅在下板，用 IIC2 + INT GPIO40。
-- **IIC**：IIC1 触摸专用（GPIO6/7）；IIC2 其他（GPIO3/4，挂下板 TCA 0x20、MPU6050 0x68，上板 ES8389 0x10）。
+- **IIC**：IIC1 触摸专用（GPIO6/7）；IIC2 其他（GPIO3/4，挂下板 TCA 0x20、QMI8658A 0x6A/0x6B，上板 ES8389 0x10）。
 - **GPIO58–61 暂不使用**（原 UART0/BOOT strap；不接 BTB）。
 
 ## 2. 子系统框图
@@ -29,7 +29,7 @@
 │ 上板电源管理（限流/eFuse + LDO）│        │  │
 │ BTB-T（上边 36P）             │◄─BTB─►│ BTB-T（上边）                │
 │ BTB-L（左边 36P）             │◄─BTB─►│ BTB-L（左边）                │
-└──────────────────────────────┘        │ TCA9555(0x20)、MPU6050(0x68) │
+└──────────────────────────────┘        │ TCA9555(0x20)、QMI8658A(0x6A/6B) │
                                         │ BQ24075、TPS63802、电池座     │
                                         └──────────────────────────────┘
 ```
@@ -45,7 +45,7 @@
 | VSYS_SW | 下板 BQ24075/TPS63802 电源路径 | BTB-L A14 | 上板 TPS7A2033 输入 | 上板 LDO 输入滤波 |
 | +3V3_DAC | 上板 TPS7A2033（VSYS_SW → 3.3V） | 上板本地生成 | ES8389 AVDD pin17 | 0.1µF+10µF 近端去耦 |
 | +3V3_SD | 上板限流/开关 300mA | BTB-L B14/A15 | microSD 卡座 VCC | 卡座旁 10µF+0.1µF；写峰值 200mA 预留 |
-| +3V3_SYS | 下板 TPS63802 升降压 | 下板本地 | S31、TCA9555、MPU6050、USB 等 | DC-DC 电感/开关节点远离 MPU/晶振 |
+| +3V3_SYS | 下板 TPS63802 升降压 | 下板本地 | S31、TCA9555、QMI8658A、USB 等 | DC-DC 电感/开关节点远离 QMI8658A/晶振 |
 
 ### 3.2 BV6820A 关键参数与网络
 
@@ -65,12 +65,12 @@
 
 | 信号/网络 | 连接 | 说明 |
 |---|---|---|
-| QSPI D3 / SPI2_HOLD | GPIO9（BTB-T A5）→ 面板 pin26 | SPI2 IO_MUX 固定组 |
+| QSPI DQ3 / SPI2_HOLD | GPIO9（BTB-T A5）→ 面板 pin24（D1） | SPI2 IO_MUX 固定组 |
 | QSPI CSX / SPI2_CS | GPIO10（BTB-T A6）→ 面板 pin21 | 10k 上拉 |
-| QSPI D0 / SPI2_D | GPIO11（BTB-T A7）→ 面板 pin23 | MOSI |
+| QSPI DQ0 / SPI2_D | GPIO11（BTB-T A7）→ 面板 pin18（SDI/RDX） | SDI/SDA |
 | QSPI SCL / SPI2_CK | GPIO12（BTB-T A8）→ 面板 pin20 | 80MHz 目标 |
-| QSPI D1 / SPI2_Q | GPIO13（BTB-T A9）→ 面板 pin24 | MISO |
-| QSPI D2 / SPI2_WP | GPIO14（BTB-T A10）→ 面板 pin25 | WP |
+| QSPI DQ1 / SPI2_Q | GPIO13（BTB-T A9）→ 面板 pin19（DCX） | DCX |
+| QSPI DQ2 / SPI2_WP | GPIO14（BTB-T A10）→ 面板 pin23（D0） | D0 |
 | LCD_RESX | GPIO8（BTB-T A13）→ 面板 pin15 | 10k 下拉；慢速组 |
 | LCD_TE | GPIO35（BTB-L A12）← 面板 pin13 | 可选；B12=GND 正对 |
 | AMOLED_EN | GPIO55（BTB-T B13）→ BV6820A ENA | 100k 下拉默认关断；慢速组 |
@@ -84,12 +84,12 @@
 
 | S31 GPIO | 功能 | BTB | 面板脚 |
 |---|---|---|---|
-| GPIO9 | SPI2_HOLD / LCD_D3 | BTB-T A5 | pin26 |
+| GPIO9 | SPI2_HOLD / QSPI DQ3 | BTB-T A5 | pin24（D1） |
 | GPIO10 | SPI2_CS / LCD_CSX | BTB-T A6 | pin21 |
-| GPIO11 | SPI2_D / LCD_D0 | BTB-T A7 | pin23 |
+| GPIO11 | SPI2_D / QSPI DQ0 | BTB-T A7 | pin18（SDI/RDX） |
 | GPIO12 | SPI2_CK / LCD_SCLK | BTB-T A8 | pin20 |
-| GPIO13 | SPI2_Q / LCD_D1 | BTB-T A9 | pin24 |
-| GPIO14 | SPI2_WP / LCD_D2 | BTB-T A10 | pin25 |
+| GPIO13 | SPI2_Q / QSPI DQ1 | BTB-T A9 | pin19（DCX） |
+| GPIO14 | SPI2_WP / QSPI DQ2 | BTB-T A10 | pin23（D0） |
 | GPIO8 | LCD_RESX | BTB-T A13 | pin15 |
 | GPIO35 | LCD_TE | BTB-L A12 | pin13 |
 | GPIO55 | AMOLED_EN | BTB-T B13 | BV6820A ENA |
@@ -131,7 +131,7 @@
 | 总线 | GPIO | 器件 | 上拉与地址 |
 |---|---|---|---|
 | IIC1（触摸专用） | SCL=GPIO6，SDA=GPIO7 | GTW623 触摸 | 上板 4.7k 到 TP_VDDIO；INT=GPIO5 |
-| IIC2（其他） | SCL=GPIO3，SDA=GPIO4 | 下板 TCA9555 0x20、MPU6050 0x68；上板 ES8389 0x10 | 下板主端一组 4.7k；无上板 IO 扩展 |
+| IIC2（其他） | SCL=GPIO3，SDA=GPIO4 | 下板 TCA9555 0x20、QMI8658A 0x6A/0x6B；上板 ES8389 0x10 | 下板主端一组 4.7k；无上板 IO 扩展 |
 
 ## 10. 触摸 / 屏幕接口器件 BOM（初稿）
 
@@ -143,7 +143,7 @@
 | U_PMIC | BV6820A（WLCSP-8B） | 1 | 上板背面 |
 | U_AUDIO | ES8389 | 1 | 上板背面 |
 | U_TCA | TCA9555（16-bit I2C expander） | 1 | 下板背面，0x20 |
-| U_IMU | MPU6050 | 1 | 下板背面，0x68，无 INT |
+| U_IMU | QMI8658A | 1 | 下板背面，0x6A/0x6B（SA0 strap），无 INT；CS 高选 I2C，SDx/SCx 接 VDDIO/GND |
 | U_CHG | BQ24075 | 1 | 下板背面电池管理 |
 | U_BUCK | TPS63802 | 1 | 下板背面 3.3V 升降压 |
 | U_LDO | TPS7A2033 | 1 | 上板背面 +3V3_DAC |
@@ -152,7 +152,7 @@
 | SD | microSD 卡座 | 1 | 上板背面，SDIO 4-bit |
 | J_AUDIO | 3.5mm 耳机座 | 1 | 上板背面 |
 | MIC | 模拟麦克风 | 1 | 上板背面，差分接 ES8389 |
-| J_SH1 | SH1.0-8P | 1 | 下板正面右侧靠上（I2S0+UART1） |
+| J_SH1 | SH1.0-10P | 1 | 下板正面右侧靠上（2×+5V、2×GND、I2S0+UART1；信号 3.3V） |
 | USB | USB-C ×2（FUSB/HUSB） | 2 | 下板底部 |
 | Y1 | 32.768 kHz 晶振 | 1 | 下板贴近 S31 |
 | L1 | 2.2µH（BV6820A 用） | 1 | 上板背面；按 PMIC datasheet |
@@ -160,7 +160,7 @@
 
 ## 11. QSPI / RM690B0 / LVGL RGB888 与内部 RAM 预算
 
-- 显示：2.4" AMOLED 450×600 RGB888（RM690B0 / AM240M450600ZS），QSPI 4-lane（IM[1:0]=10，IM1=+3.3V/IM0=GND），**SPI2 固定 IO_MUX GPIO9–14**（GPIO9=D3/HOLD、GPIO10=CSX/CS、GPIO11=D0/D、GPIO12=SCLK/CK、GPIO13=D1/Q、GPIO14=D2/WP），80MHz 目标。
+- 显示：2.4" AMOLED 450×600 RGB888（RM690B0 / AM240M450600ZS），QSPI 4-lane（IM[1:0]=10，IM1=+3.3V/IM0=GND），**SPI2 固定 IO_MUX GPIO9–14**；面板线序：GPIO11(DQ0)→pin18(SDI/RDX)、GPIO13(DQ1)→pin19(DCX)、GPIO14(DQ2)→pin23(D0)、GPIO9(DQ3)→pin24(D1)；GPIO10=CSX→pin21、GPIO12=SCLK→pin20；panel pin25/26 NC；80MHz 目标。
 - 全屏 450×600×3 = **810,000 B/帧**；80MHz 理论最短约 **20.25ms**（≈49fps），全屏 60Hz 不可达；使用 LVGL 局部刷新 + 面板 GRAM，无需 PSRAM 全屏扫描缓冲。
 - 内部 SRAM 双条带 2×450×8×3 = **21,600 B** + 驱动/状态约 12KiB ≈ **33,888 B**；LVGL heap 4MiB、任务栈 16KiB 放 PSRAM；可选全屏截图缓冲 810,000B 放 PSRAM；UI 任务固定 CPU0 低优先级。
 - 保留内部连续 arena 给音频编码（播放期间 `sram_largest` 保持 >64KiB，LHDC 默认关闭）。
@@ -175,7 +175,7 @@
 
 ## 13. 检查清单（画图/打样前）
 
-- [ ] QSPI 用 SPI2 固定 IO_MUX GPIO9–14；RESX=GPIO8；TE=GPIO35；AMOLED_EN=GPIO55；TOUCH_RST=GPIO56。
+- [ ] QSPI 用 SPI2 固定 IO_MUX GPIO9–14；面板 pin18/19/23/24 分别接 GPIO11/13/14/9；pin25/26 NC；RESX=GPIO8；TE=GPIO35；AMOLED_EN=GPIO55；TOUCH_RST=GPIO56。
 - [ ] 51P FPC 脚位、IM[1:0]=10、FPC 方向与上板正面屏幕粘接一致。
 - [ ] BV6820A：ENA 100k 下拉、SWIRE 1M 下拉、PVIN +3V3_DISP ≥3.2V、L1 2.2µH/10µF×4。
 - [ ] GTW623：IIC1 GPIO6/7 + INT GPIO5 + RST GPIO56；4.7k/10k 上拉、3.3k 下拉；ESD 靠 FPC。
@@ -183,6 +183,6 @@
 - [ ] 模组 pin28–31 直接接电源/地，不收入 BTB；BTB-T/BTB-L 36P（2×18）0.4mm 同叠高。
 - [ ] GPIO55/56/57 原 pad JTAG：保持 GPIO37 高/默认 eFuse USB Serial/JTAG；验证复位默认电平（100k/3.3k 下拉、10k 上拉）。
 - [ ] GPIO58–61 暂不使用：保持悬空/测试点，不接 BTB；GPIO60/61 strap 默认弱上拉高。
-- [ ] IIC1/IIC2 上拉位置、地址无冲突；TCA9555 0x20 与 MPU6050 0x68 在下板；ES8389 0x10 在上板。
+- [ ] IIC1/IIC2 上拉位置、地址无冲突；TCA9555 0x20 与 QMI8658A 0x6A/0x6B（SA0 strap，CS 高选 I2C）在下板；ES8389 0x10 在上板。
 - [ ] +3V3_DISP/+3V3_AUD/+3V3_SD 限流与压降；VSYS_SW→TPS7A2033→+3V3_DAC。
 - [ ] 首板实测 PVIN、QSPI 80MHz SI、SDIO 3.3V/1.8V 配置、GPIO3–7 HP IIC 波形、IPEX RF。

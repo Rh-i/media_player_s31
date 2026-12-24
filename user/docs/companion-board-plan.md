@@ -47,7 +47,7 @@
 | 38 / 39 | 编码器 A/B（PCNT 正交输入） | 下板正面靠边 |
 | 40 | TCA9555 INT（下板本地） | 10k 上拉，不经 BTB |
 | 42 | BAT_ADC = ADC1_CH0_N | 1S 电池分压 100k/100k + 0.1µF；量程约≤2.1V，按实测校准 |
-| 43–48 | SH1.0-8P 外部 I2S0 + UART1 | 43=I2S0_MCLK，44=BCLK，45=WS，46=DIN，47=UART1_TX，48=UART1_RX；下板正面右侧靠上 |
+| 43–48 | SH1.0-10P 外部 I2S0 + UART1 | 43=I2S0_MCLK，44=BCLK，45=WS，46=DIN，47=UART1_TX，48=UART1_RX；下板正面右侧靠上 |
 | —（模组 pin33/34） | HUSB USB_DP/DM | 独立 USB 2.0 OTG PHY，不占 GPIO |
 
 ### 2.4 空闲 / strap / 暂不使用
@@ -74,11 +74,11 @@
 
 ## 4. 下板内容（MCU / 接口 / 电源板）
 
-- 正面：WT0132S31-S1（模组居中靠上，顺时针旋转90°）、BTB-T（上边）、BTB-L（左边）、USB-C（底部，FUSB + HUSB）、SH1.0-8P（右侧靠上）、按钮/编码器（靠边）、IPEX 天线座（靠近模组右边靠上 ANT 引脚）。
+- 正面：WT0132S31-S1（模组居中靠上，顺时针旋转90°）、BTB-T（上边）、BTB-L（左边）、USB-C（底部，FUSB + HUSB）、SH1.0-10P（右侧靠上）、按钮/编码器（靠边）、IPEX 天线座（靠近模组右边靠上 ANT 引脚）。
 - 背面：
   - **TCA9555**：IIC2（GPIO3/4），地址 0x20，INT→GPIO40（10k 上拉）。使用：P00=BACK_BTN、P11=BTN1、P12=BTN2、P15=ENC_S、P10=STAT_LED、P07=USB_VBUS_DET、P06=PMIC_IRQ（可选）；其余 P01–P05、P13、P14、P16、P17 空闲。
-  - **MPU6050**：IIC2，地址 0x68，不使用 INT；与 TCA 共用下板 IIC2 分支，4.7k 上拉一组放下板主端。
-  - **电源**：BQ24075 电池管理/充电；TPS63802 3.3V 升降压（+3V3_SYS，供 S31/TCA/MPU/USB 等）；SW_PWR/Q1 硬件开关机；电池座；GPIO42 电池 ADC 分压。DC-DC 开关节点/电感远离 MPU6050 与晶振。
+  - **QMI8658A**：IIC2（SCL=GPIO3、SDA=GPIO4），地址 0x6A（SA0/SDO 高/悬空，内部上拉）或 0x6B（SA0 拉低）；CS 接高选 I²C/I³C 模式，SDx/SCx 接 VDDIO 或 GND；VDD/VDDIO 1.71–3.6V 用 +3V3_SYS，0.1µF+1µF 去耦；INT1/INT2 不使用（NC/测试点）；与 TCA 共用下板 IIC2 分支，4.7k 上拉一组放下板主端。
+  - **电源**：BQ24075 电池管理/充电；TPS63802 3.3V 升降压（+3V3_SYS，供 S31/TCA/QMI8658A/USB 等）；SW_PWR/Q1 硬件开关机；电池座；GPIO42 电池 ADC 分压。DC-DC 开关节点/电感远离 QMI8658A 与晶振。
   - 阻容/去耦/测试点；上板电源管理芯片 TPS7A2033 不在下板。
 
 ## 5. 接口约定
@@ -86,11 +86,11 @@
 ### 5.1 IIC
 
 - **IIC1（触摸专用）**：GPIO6/7 + TOUCH_INT GPIO5；仅 GTW623；上板 4.7k 上拉到 TP_VDDIO。
-- **IIC2（其他）**：GPIO3/4；下板 TCA9555 0x20 + MPU6050 0x68；上板 ES8389 0x10；4.7k 上拉一组放下板主端。
+- **IIC2（其他）**：GPIO3/4；下板 TCA9555 0x20 + QMI8658A 0x6A/0x6B；上板 ES8389 0x10；4.7k 上拉一组放下板主端。
 
-### 5.2 SH1.0-8P（下板正面右侧靠上）
+### 5.2 SH1.0-10P（下板正面右侧靠上）
 
-1=+3V3，2=GND，3=I2S0_MCLK=GPIO43，4=I2S0_BCLK=GPIO44，5=I2S0_WS=GPIO45，6=I2S0_DIN=GPIO46，7=UART1_TX=GPIO47，8=UART1_RX=GPIO48（3.3V 电平，全部下板本地，不跨 BTB）。
+1=+5V，2=+5V，3=GND，4=I2S0_MCLK=GPIO43，5=I2S0_BCLK=GPIO44，6=GND，7=I2S0_WS=GPIO45，8=I2S0_DIN=GPIO46，9=UART1_TX=GPIO47，10=UART1_RX=GPIO48（信号 3.3V 电平，外设 IO 必须兼容 3.3V；全部下板本地，不跨 BTB；+5V 来源/限流待确认）。
 
 ### 5.3 USB
 
@@ -99,7 +99,7 @@
 
 ## 6. QSPI / LVGL / RGB888 与内部 RAM
 
-- 屏幕为 2.4" AMOLED 450×600 RGB888（RM690B0 / AM240M450600ZS）；S31 无 MIPI DSI，采用 QSPI 4-lane（IM[1:0]=10，IM1=+3.3V/IM0=GND），**固定 SPI2 IO_MUX GPIO9–14**（GPIO9=D3/HOLD、GPIO10=CSX/CS、GPIO11=D0/D、GPIO12=SCLK/CK、GPIO13=D1/Q、GPIO14=D2/WP），80MHz 目标；RESX=GPIO8；TE=GPIO35；AMOLED_EN=GPIO55；TOUCH_RST=GPIO56。
+- 屏幕为 2.4" AMOLED 450×600 RGB888（RM690B0 / AM240M450600ZS）；S31 无 MIPI DSI，采用 QSPI 4-lane（IM[1:0]=10，IM1=+3.3V/IM0=GND），**固定 SPI2 IO_MUX GPIO9–14**；面板 QSPI 线序：GPIO11(D/DQ0)→面板pin18(SDI/RDX)、GPIO13(Q/DQ1)→pin19(DCX)、GPIO14(WP/DQ2)→pin23(D0)、GPIO9(HOLD/DQ3)→pin24(D1)；GPIO10=CSX→pin21、GPIO12=SCLK→pin20；面板 pin25/pin26 NC；RESX=GPIO8→pin15；TE=GPIO35→pin13；AMOLED_EN=GPIO55；TOUCH_RST=GPIO56。
 - 全屏 450×600×3 = **810,000 B/帧**；80MHz 理论最短约 **20.25ms**（≈49fps），全屏 60Hz 不可达；使用 LVGL 局部刷新 + 面板 GRAM，无需全屏扫描缓冲。
 - 内部 SRAM 双条带 2×450×8×3 = 21,600 B + 驱动/状态约 12KiB ≈ **33,888 B**；LVGL heap 4MiB、任务栈 16KiB 放 PSRAM；可选全屏截图缓冲 810,000B 放 PSRAM；UI 任务固定 CPU0 低优先级。
 - 保留内部连续 arena 给音频编码；播放期间 `sram_largest` 保持 >64KiB（LHDC 默认关闭）。
@@ -107,13 +107,13 @@
 
 ## 7. 上电时序与设计检查
 
-1. 上电/复位：TCA/MPU/ES8389 等外设保持默认；`AMOLED_EN=GPIO55` 由 100k 下拉默认关断；`TOUCH_RST=GPIO56` 由 3.3k 下拉保持复位。
+1. 上电/复位：TCA/QMI8658A/ES8389 等外设保持默认；`AMOLED_EN=GPIO55` 由 100k 下拉默认关断；`TOUCH_RST=GPIO56` 由 3.3k 下拉保持复位。
 2. 上板限流/eFuse 与 TPS7A2033 稳定 → `PVIN` 实测≥3.2V。
 3. 释放 `AMOLED_EN` → BV6820A 产生 ELVDD/ELVSS → 释放 `LCD_RESX` → QSPI 初始化 → 释放 `TOUCH_RST`。
 4. 首板重点验证：
    - QSPI 80MHz（GPIO9–14 SPI2 IO_MUX）SI/眼图与时序。
    - GPIO3–7（LP 域）作为 HP IIC1/IIC2 的波形与上拉。
-   - ES8389 地址 0x10、GTW623 地址与中断、SD_CD、TCA/MPU IIC2 地址 0x20/0x68。
+   - ES8389 地址 0x10、GTW623 地址与中断、SD_CD、TCA9555 0x20、QMI8658A 0x6A/0x6B（IIC2）。
    - SDIO 3.3V/1.8V 配置一致（VDDPST_SD 默认 3.3V）。
    - GPIO55/56/57 原 pad JTAG：保持 GPIO37 高/默认 eFuse USB Serial/JTAG；验证复位期间 AMOLED_EN/TOUCH_RST/SD_CD 电平。
    - GPIO58–61 暂不使用，保持悬空/测试点；GPIO60/61 strap 默认弱上拉高，GPIO61 下载时保证 GPIO60=1。

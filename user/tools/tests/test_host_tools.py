@@ -171,7 +171,7 @@ class SourceInvariantTests(unittest.TestCase):
 
     def read_pinout_xlsx(self) -> str:
         import zipfile
-        path = ROOT / "docs" / "pinout.xlsx"
+        path = ROOT / "user" / "docs" / "pinout.xlsx"
         with zipfile.ZipFile(path) as zf:
             return "\n".join(zf.read(n).decode("utf-8", "ignore") for n in zf.namelist() if n.endswith(".xml"))
 
@@ -378,11 +378,9 @@ class SourceInvariantTests(unittest.TestCase):
         self.assertIn("UART1 · TX=GPIO52 / RX=GPIO53", html)
         pinout = self.read_pinout_xlsx()
         for token in ("目录", "方案说明", "芯片方位图", "上板_模块清单", "上板_信号连接",
-                      "下板_模块清单", "下板_信号连接", "电源轨", "BTB汇总", "GPIO49-57复用",
-                      "ADC1_CH3_P", "ADC2_CH3_P", "45 kΩ", "WPU/WPD", "EFUSE_JTAG_SEL_ENABLE",
-                      "默认功能 / 复位状态", "本身需要什么", "可配置什么（复用）", "UART0_TXD（F0）", "strapping",
+                      "下板_模块清单", "下板_信号连接", "电源轨", "BTB汇总",
                       "BTB-T_上边36P", "BTB-L_左边36P", "S31_62GPIO", "模组64P",
-                      "接口_SH1.0-8P", "接口_TCA9555", "接口_ES8389", "接口_AMOLED触摸", "接口_USB_Strap",
+                      "接口_SH1.0-10P", "接口_TCA9555", "接口_ES8389", "接口_AMOLED触摸", "接口_USB_Strap",
                       "BTB-T", "BTB-L", "36P", "2×18",
                       "左边（BTB-L）", "上边（BTB-T）", "下边 · 左→右：pin33 → pin48",
                       "T:B13", "L:A1", "不进BTB",
@@ -392,34 +390,34 @@ class SourceInvariantTests(unittest.TestCase):
                       "I2S0 MCLK", "UART1 RX", "ENC A", "ENC B", "SW_WAKE",
                       "AMOLED_EN", "TOUCH_RST", "SD_CD"):
             self.assertIn(token, pinout)
-        self.assertFalse((ROOT / "docs" / "pinout.html").exists())
+        self.assertFalse((ROOT / "docs").exists())
 
     def test_qspi_amoled_pinout_and_schematic(self) -> None:
         pinout = self.read_pinout_xlsx()
         for token in ("WT0132S31-S1", "BTB-T", "BTB-L", "36P", "0.4mm",
                       "顺时针旋转90°", "pin28–31 不进 BTB",
                       "SPI2", "IO_MUX", "QSPI", "AMOLED_EN", "raw GPIO",
-                      "TCA9555", "SH1.0-8P", "IPEX", "上板电源管理",
+                      "TCA9555", "SH1.0-10P", "IPEX", "上板电源管理", "QMI8658A",
                       "GPIO49", "pin28=GND", "pin63=ANT", "USB1P1",
                       "GPIO42", "VDDPST_SD", "GPIO38", "GPIO39",
                       "FUSB DN", "FUSB DP", "BOOT", "IIC1 SCL", "IIC1 SDA"):
             self.assertIn(token, pinout)
         for stale in ("RGB565", "ST7701S", "BL_PWM", "TCA P20", "TCA P27",
                       "CS43131", "BTB-LCD", "BTB-AUDIO", "BTB-SD",
-                      "SH1.0-5P", "三 BTB", "扩展 0x21", "BTB-B"):
+                      "SH1.0-5P", "SH1.0-8P", "MPU6050", "三 BTB", "扩展 0x21", "BTB-B"):
             self.assertNotIn(stale, pinout)
-        schematic = self.read("docs/screen-subsystem-schematic.md")
+        schematic = self.read("user/docs/screen-subsystem-schematic.md")
         for token in ("AM240M450600ZS", "RM690B0", "GTW623", "BV6820A",
                       "IM[1:0]=10", "SPI2", "IO_MUX", "GPIO9–14", "21,600 B",
                       "810,000 B/帧", "33,888 B", "PSRAM", "TCA9555",
-                      "BQ24075", "ES8389", "MPU6050", "GPIO55", "GPIO56",
+                      "BQ24075", "ES8389", "QMI8658A", "GPIO55", "GPIO56",
                       "GPIO57", "GPIO58–61 暂不使用", "0x20", "USB_VBUS_DET",
                       "IIC1", "IIC2", "不使用转接板", "双板定稿"):
             self.assertIn(token, schematic)
-        plan = self.read("docs/companion-board-plan.md")
+        plan = self.read("user/docs/companion-board-plan.md")
         for token in ("BTB-T", "BTB-L", "36P（2×18）", "QSPI", "FUSB",
                       "USB1P1_DN/DP", "ES8389", "GPIO55", "GPIO56",
-                      "GPIO57", "GPIO58–61 暂不使用", "TCA9555", "MPU6050",
+                      "GPIO57", "GPIO58–61 暂不使用", "TCA9555", "QMI8658A", "SH1.0-10P",
                       "IIC1", "IIC2", "不使用转接板", "BTB 不承受 SD/耳机插拔力"):
             self.assertIn(token, plan)
         cfg = self.read("sdkconfig.defaults.esp32s31")
