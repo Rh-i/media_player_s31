@@ -377,48 +377,34 @@ class SourceInvariantTests(unittest.TestCase):
         self.assertIn("I2S0 RX on GPIO49/50/51", html)
         self.assertIn("UART1 · TX=GPIO52 / RX=GPIO53", html)
         pinout = self.read_pinout_xlsx()
-        for token in ("目录", "方案说明", "芯片方位图", "上板_模块清单", "上板_信号连接",
-                      "下板_模块清单", "下板_信号连接", "电源轨", "BTB汇总",
-                      "BTB-T_上边36P", "BTB-L_左边36P", "S31_62GPIO", "模组64P",
-                      "接口_SH1.0-10P", "接口_TCA9555", "接口_ES8389", "接口_AMOLED触摸", "接口_USB_Strap",
-                      "BTB-T", "BTB-L", "36P", "2×18",
-                      "左边（BTB-L）", "上边（BTB-T）", "下边 · 左→右：pin33 → pin48",
-                      "T:B13", "L:A1", "不进BTB",
-                      "LCD D3", "LCD CSX", "LCD RESX", "LCD TE",
-                      "IIC1 SCL", "IIC1 SDA", "TOUCH INT", "IIC2 SCL", "IIC2 SDA",
-                      "I2S1 MCLK", "I2S1 DIN", "SD D0",
-                      "I2S0 MCLK", "UART1 RX", "ENC A", "ENC B", "SW_WAKE",
-                      "AMOLED_EN", "TOUCH_RST", "SD_CD"):
+        for token in ("方案说明", "芯片方位图", "S31_62GPIO", "模组64P",
+                      "接口_SH1.0-10P", "接口_QSPI_AMOLED", "接口_电源_按键_Strap",
+                      "WAKEPIN", "SD_CD", "TOUCH_RST", "AMOLED_EN", "LCD_RESX",
+                      "LCD_D3", "LCD_CSX", "LCD_D0", "LCD_SCLK", "LCD_D1", "LCD_D2",
+                      "I2S1_MCLK", "I2S1_DIN", "SD_D0", "UPIIC_SCL", "UPIIC_SDA",
+                      "RTCIIC_SCL", "RTCIIC_SDA", "I2S0_MCLK", "UART1_RX",
+                      "ENCA", "ENCB", "ENCS", "WS2812", "QMI8658A", "RDA5807",
+                      "BQ24075RGTR", "FUSB", "HUSB"):
             self.assertIn(token, pinout)
         self.assertFalse((ROOT / "docs").exists())
 
     def test_qspi_amoled_pinout_and_schematic(self) -> None:
         pinout = self.read_pinout_xlsx()
-        for token in ("WT0132S31-S1", "BTB-T", "BTB-L", "36P", "0.4mm",
-                      "顺时针旋转90°", "pin28–31 不进 BTB",
-                      "SPI2", "IO_MUX", "QSPI", "AMOLED_EN", "raw GPIO",
-                      "TCA9555", "SH1.0-10P", "IPEX", "上板电源管理", "QMI8658A",
-                      "GPIO49", "pin28=GND", "pin63=ANT", "USB1P1",
-                      "GPIO42", "VDDPST_SD", "GPIO38", "GPIO39",
-                      "FUSB DN", "FUSB DP", "BOOT", "IIC1 SCL", "IIC1 SDA"):
+        for token in ("WT0132S31-S1", "QSPI", "RM690B0", "ES8389", "RDA5807",
+                      "QMI8658A", "BQ24075RGTR", "SH1.0-10P", "2×+5V",
+                      "pin18", "pin24", "pin25/26", "WAKEPIN", "ENCA",
+                      "LEDD", "WS2812", "UPIIC", "RTCIIC", "SDIO",
+                      "USB1_DM", "USB1_DP", "USBDP", "USBDM",
+                      "GPIO36", "GPIO37", "GPIO60", "GPIO61"):
             self.assertIn(token, pinout)
-        for stale in ("RGB565", "ST7701S", "BL_PWM", "TCA P20", "TCA P27",
-                      "CS43131", "BTB-LCD", "BTB-AUDIO", "BTB-SD",
-                      "SH1.0-5P", "SH1.0-8P", "MPU6050", "三 BTB", "扩展 0x21", "BTB-B"):
+        for stale in ("MPU6050", "BTB-T", "BTB-L", "SH1.0-8P", "SH1.0-5P",
+                      "三 BTB", "扩展 0x21", "BTB-B"):
             self.assertNotIn(stale, pinout)
-        schematic = self.read("user/docs/screen-subsystem-schematic.md")
-        for token in ("AM240M450600ZS", "RM690B0", "GTW623", "BV6820A",
-                      "IM[1:0]=10", "SPI2", "IO_MUX", "GPIO9–14", "21,600 B",
-                      "810,000 B/帧", "33,888 B", "PSRAM", "TCA9555",
-                      "BQ24075", "ES8389", "QMI8658A", "GPIO55", "GPIO56",
-                      "GPIO57", "GPIO58–61 暂不使用", "0x20", "USB_VBUS_DET",
-                      "IIC1", "IIC2", "不使用转接板", "双板定稿"):
-            self.assertIn(token, schematic)
         plan = self.read("user/docs/companion-board-plan.md")
-        for token in ("BTB-T", "BTB-L", "36P（2×18）", "QSPI", "FUSB",
-                      "USB1P1_DN/DP", "ES8389", "GPIO55", "GPIO56",
-                      "GPIO57", "GPIO58–61 暂不使用", "TCA9555", "QMI8658A", "SH1.0-10P",
-                      "IIC1", "IIC2", "不使用转接板", "BTB 不承受 SD/耳机插拔力"):
+        for token in ("WT0132S31-S1", "UPIIC", "RTCIIC", "QMI8658A", "RDA5807",
+                      "ES8389", "RM690B0", "SH1.0-10P", "BQ24075RGTR",
+                      "WAKEPIN", "ENCA", "WS2812", "2×+5V", "pin18",
+                      "pin24", "43 已分配"):
             self.assertIn(token, plan)
         cfg = self.read("sdkconfig.defaults.esp32s31")
         for token in ("CONFIG_MEDIA_ENC_A_GPIO=38",
