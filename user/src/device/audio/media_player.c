@@ -72,9 +72,14 @@ typedef struct {
     uint64_t frac;
 } media_pace_t;
 
+/* 解码/打包/重采样的 3 个小工作缓冲（合计约 6.4 KiB）每个 chunk 都要反复
+   读写，优先放内部 RAM；播放结束后释放。内部分配失败再回退 PSRAM。 */
 static void *media_alloc(size_t size)
 {
-    void *p = heap_caps_malloc(size, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    void *p = heap_caps_malloc(size, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+    if (p == NULL) {
+        p = heap_caps_malloc(size, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    }
     if (p == NULL) {
         p = malloc(size);
     }
