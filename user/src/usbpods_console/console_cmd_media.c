@@ -29,6 +29,7 @@
 #include "device/storage/sd_card.h"
 #include "device/uart/uart_ext.h"
 #include "device/usb/uac2.h"
+#include "device/usb/usb_msc.h"
 
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
@@ -144,8 +145,10 @@ static void media_sd_cmd(const char *line)
         }
         char path[MEDIA_PATH_MAX];
         make_sd_path((line[5] == ' ') ? line + 6 : NULL, path, sizeof(path));
+        sd_card_lock();
         DIR *dir = opendir(path);
         if (dir == NULL) {
+            sd_card_unlock();
             console_printf("ERR sd ls %s\r\n", path);
             return;
         }
@@ -171,6 +174,7 @@ static void media_sd_cmd(const char *line)
             }
         }
         closedir(dir);
+        sd_card_unlock();
         console_printf("SD_LS count=%u path=%s\r\n", count, path);
         return;
     }
@@ -217,13 +221,16 @@ static void media_sd_cmd(const char *line)
             max_bytes = 512UL;
         }
         make_sd_path(file_arg, path, sizeof(path));
+        sd_card_lock();
         FILE *f = fopen(path, "rb");
         if (f == NULL) {
+            sd_card_unlock();
             console_printf("ERR sd cat open %s\r\n", path);
             return;
         }
         if (fseek(f, 0, SEEK_END) != 0) {
             fclose(f);
+            sd_card_unlock();
             console_out("ERR sd cat seek\r\n");
             return;
         }
@@ -236,12 +243,14 @@ static void media_sd_cmd(const char *line)
         }
         if (fseek(f, (long)offset, SEEK_SET) != 0) {
             fclose(f);
+            sd_card_unlock();
             console_out("ERR sd cat seek\r\n");
             return;
         }
         static uint8_t buf[512];
         size_t n = fread(buf, 1U, (size_t)max_bytes, f);
         fclose(f);
+        sd_card_unlock();
         console_printf("SD_CAT offset=%lu n=%u size=%ld path=%s\r\n",
                        offset, (unsigned)n, file_size, path);
         char hex[3U * 16U + 1U];
@@ -261,6 +270,11 @@ static void media_sd_cmd(const char *line)
             console_out("ERR sd not mounted\r\n");
             return;
         }
+        /* HUSB MSC 活跃时 FAT 由主机独占；设备侧再写会与主机缓存互相覆盖。 */
+        if (usb_msc_host_active()) {
+            console_out("ERR sd write busy: USB host mounted\r\n");
+            return;
+        }
         char file_arg[MEDIA_PATH_MAX];
         char path[MEDIA_PATH_MAX];
         const char *sp = strchr(line + 9, ' ');
@@ -273,8 +287,10 @@ static void media_sd_cmd(const char *line)
         memcpy(file_arg, line + 9, flen);
         file_arg[flen] = '\0';
         make_sd_path(file_arg, path, sizeof(path));
+        sd_card_lock();
         FILE *f = fopen(path, "w");
         if (f == NULL) {
+            sd_card_unlock();
             console_printf("ERR sd write open %s\r\n", path);
             return;
         }
@@ -283,6 +299,7 @@ static void media_sd_cmd(const char *line)
         fwrite(text, 1U, n, f);
         fputc('\n', f);
         fclose(f);
+        sd_card_unlock();
         console_printf("OK sd write %s %u bytes\r\n", path, (unsigned)(n + 1U));
         return;
     }

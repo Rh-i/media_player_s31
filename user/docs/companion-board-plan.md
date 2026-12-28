@@ -11,7 +11,7 @@
 - 存储：microSD（SDIO + SD_CD）。
 - 时间/姿态：外部 RTC + QMI8658A（RTCIIC）。
 - 外部接口：SH1.0-10P（I2S0+UART1，2×+5V 输入、2×GND）。
-- USB：USB1 FS=FUSB USB Serial/JTAG；USB2 HS=HUSB USB 设备。
+- USB：USB1 FS=FUSB USB Serial/JTAG；USB2 HS=HUSB 复合设备（UAC2+CDC+HID+USB MSC，SD 卡映射为 U 盘）。
 - 电源/按键：BQ24075RGTR、WAKEPIN、拨轮编码器、WS2812。
 
 ## 引脚分配摘要

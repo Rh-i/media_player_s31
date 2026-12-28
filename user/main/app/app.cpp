@@ -16,6 +16,7 @@
 #include "device/audio/usb_wired_route.h"
 #include "device/bt/usbpods_asrc.h"
 #include "device/usb/usb_serial.h"
+#include "device/usb/usb_msc.h"
 #include "service/mode/input_mode.h"
 #include "service/mode/bt_core_mode.h"
 #include "tasks/task.hpp"
@@ -37,6 +38,7 @@ Status app_init(void)
   /* CDC rings are task-context only; allocate them from PSRAM before any
      task can write console output. */
   usb_serial_init();
+  usb_msc_init();
   audio_route_init();
   media_player_init();
   usb_wired_route_init();
@@ -143,6 +145,11 @@ Status app_init(void)
     ESP_LOGE(TAG, "create i2s input task failed");
     return Status::IO_ERROR;
   }
+
+  /* SD 挂载必须在 USB 任务创建之后异步进行：usb_device_init() 已在
+     board_init() 打开 DCD 中断，若在 app_init 里同步挂卡（无卡时会等数秒），
+     TinyUSB 事件队列可能溢出并丢 SETUP，导致整机枚举卡死。 */
+  usb_msc_request_mount();
 
   return Status::OK;
 }

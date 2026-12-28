@@ -1,8 +1,8 @@
 /**
  * @file usb_descriptors.h
- * @brief USBPods S31 USB 复合描述符 — UAC2 声卡 + CDC ACM + HID 消费类
+ * @brief USBPods S31 USB 复合描述符 — UAC2 声卡 + CDC ACM + HID 消费类 + MSC
  *
- * 单配置，接口顺序：AC(0) / AS(1) / CDC 通信(2) / CDC 数据(3) / HID(4)。
+ * 单配置，接口顺序：AC(0) / AS(1) / CDC 通信(2) / CDC 数据(3) / HID(4) / MSC(5)。
  * 端点映射：
  *   0x01 OUT ISO  音频 PCM（HS 最高 192 kHz / 24 bit / 2 ch；FS 最高 96 kHz；最大包 612 B / bInterval=1）
  *   0x83 IN  INT  音频音量/静音状态
@@ -10,6 +10,7 @@
  *   0x85 IN  BULK CDC 数据
  *   0x04 OUT BULK CDC 数据
  *   0x86 IN  INT  HID 消费类
+ *   0x02 OUT / 0x87 IN BULK MSC（SD 卡读卡器）
  *
  * 描述符长度与 usb_descriptors.c 的 _Static_assert 绑定。
  */
@@ -30,6 +31,7 @@ enum
   ITF_NUM_CDC,
   ITF_NUM_CDC_DATA,
   ITF_NUM_HID,
+  ITF_NUM_MSC,
   ITF_NUM_TOTAL
 };
 

@@ -8,7 +8,8 @@
 - 独占路由：`route src usb|i2s|sd`、`route sink bt|wired`、`route fmt <auto|rate> <auto|16|24>`、`route stat`；有线只降不升，蓝牙仅 44.1k→48k 例外；位深 24→16 降低、16→24 填充。
 - 已修复：SD 16KiB 媒体缓冲、96k/24 FLAC 周期杂音、AAC-ELD 断音；LDAC slot 缩到 32 槽，LHDC 默认关闭，CPU0 负责 SD 解码、CPU1 负责音频输出/蓝牙。
 - WebUI：概览/诊断/媒体三页；媒体路由、蓝牙编码、I2S+UART、SD 浏览、有线 I2S、手动折叠/localStorage、重连按钮。
-- 主机测试：24 项通过；WebUI JS 语法检查通过。
+- HUSB 复合增加 USB MSC：microSD 映射为可读写 U 盘（接口5，EP 0x02 OUT/0x87 IN，16KiB 缓冲）；独立工作线程 + bounce buffer 异步执行 SD 原始扇区读写，回调不阻塞在 SD 锁上；SD 使用 40MHz High Speed（不支持时自动回退 20MHz），开机在 USB 任务创建后异步挂载并支持主机 TUR 触发的挂载重试。与媒体播放/控制台共用 SD 互斥锁；主机 MSC 活跃时禁止设备侧 `sd write`。Linux 主机已验证挂载、16MiB 读写 SHA-256 校验、并发播放与 `sd umount` 后自动重挂。Windows/macOS 暂未适配验证。
+- 主机测试：25 项通过；WebUI JS 语法检查通过。
 
 ## 最终主控板引脚（定稿）
 

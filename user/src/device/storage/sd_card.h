@@ -10,6 +10,7 @@
 #define USBPODS_SD_CARD_H
 
 #include <stdbool.h>
+#include <stdint.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -27,6 +28,17 @@ void sd_card_unmount(void);
 bool sd_card_is_mounted(void);
 const char *sd_card_mount_point(void);
 const char *sd_card_last_error(void);
+
+/** 获取已挂载卡容量（sector_count × 512 字节）；无锁快照，可在 USB 回调中调用。 */
+bool sd_card_get_capacity(uint32_t *sector_count, uint32_t *sector_size);
+
+/** 原始字节读写（USB MSC 使用）：按 512 字节扇区访问，返回字节数或 -1。 */
+int32_t sd_card_read_raw(uint64_t byte_addr, void *buffer, uint32_t len);
+int32_t sd_card_write_raw(uint64_t byte_addr, const void *buffer, uint32_t len);
+
+/** 与 TF 卡/VFS 访问互斥的锁（供媒体读与 USB MSC 原始访问共用）。 */
+void sd_card_lock(void);
+void sd_card_unlock(void);
 
 #ifdef __cplusplus
 }

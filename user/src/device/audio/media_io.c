@@ -4,6 +4,13 @@
 #include <string.h>
 
 #include "esp_heap_caps.h"
+#if defined(ESP_PLATFORM)
+#include "device/storage/sd_card.h"
+#else
+/* Host-side unit test build (media_m4a) uses no SD driver. */
+static inline void sd_card_lock(void) {}
+static inline void sd_card_unlock(void) {}
+#endif
 
 bool media_io_open(media_io_t *io, const char *path)
 {
@@ -11,7 +18,9 @@ bool media_io_open(media_io_t *io, const char *path)
         return false;
     }
     memset(io, 0, sizeof(*io));
+    sd_card_lock();
     FILE *fp = fopen(path, "rb");
+    sd_card_unlock();
     if (fp == NULL) {
         return false;
     }
@@ -44,7 +53,9 @@ void media_io_close(media_io_t *io)
         return;
     }
     if (io->fp != NULL) {
+        sd_card_lock();
         fclose(io->fp);
+        sd_card_unlock();
         io->fp = NULL;
     }
     if (io->buf != NULL) {
@@ -58,7 +69,10 @@ size_t media_io_read(media_io_t *io, void *out, size_t bytes)
     if (io == NULL || io->fp == NULL || out == NULL || bytes == 0U) {
         return 0U;
     }
-    return fread(out, 1U, bytes, io->fp);
+    sd_card_lock();
+    const size_t n = fread(out, 1U, bytes, io->fp);
+    sd_card_unlock();
+    return n;
 }
 
 bool media_io_seek(media_io_t *io, int64_t offset, int whence)
@@ -67,7 +81,10 @@ bool media_io_seek(media_io_t *io, int64_t offset, int whence)
         offset > (int64_t)LONG_MAX) {
         return false;
     }
-    return fseek(io->fp, (long)offset, whence) == 0;
+    sd_card_lock();
+    const int rc = fseek(io->fp, (long)offset, whence);
+    sd_card_unlock();
+    return rc == 0;
 }
 
 int64_t media_io_tell(media_io_t *io)
@@ -75,6 +92,8 @@ int64_t media_io_tell(media_io_t *io)
     if (io == NULL || io->fp == NULL) {
         return -1;
     }
+    sd_card_lock();
     const long pos = ftell(io->fp);
+    sd_card_unlock();
     return (pos < 0L) ? -1 : (int64_t)pos;
 }

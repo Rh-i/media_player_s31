@@ -1,6 +1,6 @@
 /**
  * @file usb_descriptors.c
- * @brief USBPods S31 复合设备描述符 — 单配置 UAC2 + CDC + HID
+ * @brief USBPods S31 复合设备描述符 — 单配置 UAC2 + CDC + HID + MSC
  *
  * 高速配置与全速 other-speed 配置的接口/端点拓扑相同，只有包长和
  * bInterval 不同；Device Qualifier 与 Other Speed Configuration 都是
@@ -25,6 +25,8 @@
 #define EPNUM_CDC_IN      0x85
 #define EPNUM_CDC_OUT     0x04
 #define EPNUM_HID         0x86
+#define EPNUM_MSC_OUT     0x02
+#define EPNUM_MSC_IN      0x87
 
 /* 产品形态独立 PID：不要与 参考工程 的 0x60xx 共用，避免主机缓存旧描述符。 */
 #define USBPODS_S31_PID   0x7015
@@ -43,7 +45,7 @@ static tusb_desc_device_t const desc_device =
     .bMaxPacketSize0    = CFG_TUD_ENDPOINT0_SIZE,
     .idVendor           = 0xCafe,
     .idProduct          = USBPODS_S31_PID,
-    .bcdDevice          = 0x0100,
+    .bcdDevice          = 0x0101,   /* bumped for MSC composite descriptor refresh */
     .iManufacturer      = 0x01,
     .iProduct           = 0x02,
     .iSerialNumber      = 0x03,
@@ -59,7 +61,7 @@ uint8_t const *tud_descriptor_device_cb(void)
 // 配置描述符
 //--------------------------------------------------------------------+
 #define CONFIG_TOTAL_LEN (TUD_CONFIG_DESC_LEN + TUD_AUDIO_HEADSET_STEREO_DESC_LEN + \
-                          TUD_CDC_DESC_LEN + TUD_HID_DESC_LEN)
+                          TUD_CDC_DESC_LEN + TUD_HID_DESC_LEN + TUD_MSC_DESC_LEN)
 
 /* HID：只保留消费类媒体键，report ID 1，无 vendor 集合。 */
 static uint8_t const desc_hid_report[] =
@@ -79,6 +81,8 @@ static uint8_t const desc_configuration_hs[] =
 
     TUD_HID_DESCRIPTOR(ITF_NUM_HID, 0, HID_ITF_PROTOCOL_NONE,
                        sizeof(desc_hid_report), EPNUM_HID, 8, 6),
+
+    TUD_MSC_DESCRIPTOR(ITF_NUM_MSC, 6, EPNUM_MSC_OUT, EPNUM_MSC_IN, 512),
 };
 
 /* 全速 other-speed：音频最高 96k/24bit（576 B/ms，612 B 上限）/ bInterval=1；CDC bulk 64 B。 */
@@ -93,6 +97,8 @@ static uint8_t const desc_configuration_fs[] =
 
     TUD_HID_DESCRIPTOR(ITF_NUM_HID, 0, HID_ITF_PROTOCOL_NONE,
                        sizeof(desc_hid_report), EPNUM_HID, 8, 6),
+
+    TUD_MSC_DESCRIPTOR(ITF_NUM_MSC, 6, EPNUM_MSC_OUT, EPNUM_MSC_IN, 64),
 };
 
 _Static_assert(TUD_AUDIO_HEADSET_STEREO_DESC_LEN == CFG_TUD_AUDIO_FUNC_1_DESC_LEN,
@@ -147,6 +153,7 @@ enum
     STRID_SERIAL,
     STRID_CDC,
     STRID_AUDIO,
+    STRID_MSC,
 };
 
 static char const *string_desc_arr[] =
@@ -157,6 +164,7 @@ static char const *string_desc_arr[] =
     NULL,                               /* 3: Serial, filled at runtime */
     "USBPods Console",                  /* 4: CDC */
     "USBPods Audio",                    /* 5: Audio */
+    "USBPods SD Card",                  /* 6: MSC */
 };
 
 static uint16_t _desc_str[32 + 1];

@@ -26,6 +26,7 @@
 #include "service/system/audio_trace.h"
 #include "esp_private/usb_phy.h"
 #include "device/usb/usb_serial.h"
+#include "device/usb/usb_msc.h"
 
 static const char *TAG = "uac2";
 
@@ -123,18 +124,20 @@ int usb_device_init(void)
         return -1;
     }
 
-    ESP_LOGI(TAG, "USB device stack up (HS, UAC2+CDC+HID)");
+    ESP_LOGI(TAG, "USB device stack up (HS, UAC2+CDC+HID+MSC)");
     return 0;
 }
 
 void tud_mount_cb(void)
 {
     audio_trace_add(AUDIO_TRACE_USB_MOUNT, 0U, 0U, 0U);
-    ESP_LOGI(TAG, "USB mounted");
+    usb_msc_notify_usb_mounted();
+    ESP_LOGI(TAG, "USB mounted (UAC2+CDC+HID+MSC)");
 }
 
 void tud_umount_cb(void)
 {
+    usb_msc_notify_usb_umounted();
     s_streaming = false;
     s_alt_setting = 0U;
     audio_trace_add(AUDIO_TRACE_USB_UMOUNT, 0U, 0U, 0U);

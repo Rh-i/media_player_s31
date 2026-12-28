@@ -207,6 +207,51 @@ class SourceInvariantTests(unittest.TestCase):
         self.assertNotIn("ulTaskNotifyTake", self.read(
             "user/src/device/bt/codec/codec_ldac.c"))
 
+    def test_usb_msc_composite_and_sd_raw(self) -> None:
+        tusb = self.read("user/src/device/usb/tusb_config.h")
+        self.assertIn("CFG_TUD_MSC                   1", tusb)
+        self.assertIn("CFG_TUD_MSC_EP_BUFSIZE        16384", tusb)
+        desc_h = self.read("user/src/device/usb/usb_descriptors.h")
+        self.assertIn("ITF_NUM_MSC", desc_h)
+        desc_c = self.read("user/src/device/usb/usb_descriptors.c")
+        self.assertIn("EPNUM_MSC_OUT     0x02", desc_c)
+        self.assertIn("EPNUM_MSC_IN      0x87", desc_c)
+        self.assertIn("TUD_MSC_DESCRIPTOR(ITF_NUM_MSC, 6, EPNUM_MSC_OUT, EPNUM_MSC_IN, 512)", desc_c)
+        self.assertIn("TUD_MSC_DESCRIPTOR(ITF_NUM_MSC, 6, EPNUM_MSC_OUT, EPNUM_MSC_IN, 64)", desc_c)
+        self.assertIn("USBPods SD Card", desc_c)
+        msc = self.read("user/src/device/usb/usb_msc.c")
+        self.assertIn("tud_msc_read10_cb", msc)
+        self.assertIn("tud_msc_write10_cb", msc)
+        self.assertIn("TUD_MSC_RET_ASYNC", msc)
+        self.assertIn("tud_msc_async_io_done", msc)
+        self.assertIn("sd_card_read_raw", msc)
+        self.assertIn("sd_card_write_raw", msc)
+        # USB 回调不得在 TinyUSB 任务里阻塞拿 SD 锁；用 bounce buffer + generation 防复位竞态。
+        self.assertNotIn("sd_card_lock()", msc)
+        self.assertIn("s_io_buf[CFG_TUD_MSC_EP_BUFSIZE]", msc)
+        self.assertIn("s_generation", msc)
+        self.assertIn("SYNCHRONIZE CACHE", msc)
+        self.assertIn("MODE SENSE(10)", msc)
+        app = self.read("user/main/app/app.cpp")
+        self.assertIn("usb_msc_init()", app)
+        self.assertIn("usb_msc_request_mount()", app)
+        self.assertNotIn("sd_card_mount()", app)
+        uac2 = self.read("user/src/device/usb/uac2.c")
+        self.assertIn("usb_msc_notify_usb_mounted()", uac2)
+        self.assertIn("usb_msc_notify_usb_umounted()", uac2)
+        console = self.read("user/src/usbpods_console/console_cmd_media.c")
+        self.assertIn("usb_msc_host_active()", console)
+        sd = self.read("user/src/device/storage/sd_card.c")
+        for token in ("sd_card_read_raw", "sd_card_write_raw", "sd_card_get_capacity",
+                      "sdmmc_read_sectors", "sdmmc_write_sectors", "sd_card_lock",
+                      "SDMMC_FREQ_HIGHSPEED",
+                      "atomic_load_explicit(&s_mounted", "s_sector_count"):
+            self.assertIn(token, sd)
+        media_io = self.read("user/src/device/audio/media_io.c")
+        self.assertIn("sd_card_lock()", media_io)
+        readme = self.read("README.md")
+        self.assertIn("USB MSC", readme)
+
     def test_asrc_spsc_and_memcpy_outside_mux(self) -> None:
         src = self.read("user/src/device/bt/usbpods_asrc.c")
         self.assertIn("s_ring_head", src)

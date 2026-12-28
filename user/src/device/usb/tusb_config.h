@@ -1,6 +1,6 @@
 /**
  * @file tusb_config.h
- * @brief TinyUSB 设备配置 — ESP32-S31 USB 2.0 HS，UAC2 + CDC + HID 复合
+ * @brief TinyUSB 设备配置 — ESP32-S31 USB 2.0 HS，UAC2 + CDC + HID + MSC 复合
  *
  * 端点/包长与 usb_descriptors.h 保持一致（UAC2 支持 16/24-bit；HS 最高
  * 192 kHz，FS 最高 96 kHz）：
@@ -8,6 +8,7 @@
  *   UAC2 INT 0x83 6 B
  *   CDC  notif 0x84 16 B / data 0x85 IN、0x04 OUT 512 B
  *   HID  0x86 8 B
+ *   MSC  bulk OUT 0x02 / IN 0x87 512 B（SD 读卡器）
  */
 
 #ifndef _TUSB_CONFIG_H_
@@ -41,7 +42,9 @@ extern "C" {
 #define CFG_TUD_HID                   1
 #define CFG_TUD_HID_EP_BUFSIZE        8
 
-#define CFG_TUD_MSC                   0
+#define CFG_TUD_MSC                   1
+/* 512 B 扇区的多扇区缓冲；16 KiB 一次提交减少 SD 小事务延迟 */
+#define CFG_TUD_MSC_EP_BUFSIZE        16384
 #define CFG_TUD_MIDI                  0
 #define CFG_TUD_VENDOR                0
 #define CFG_TUD_AUDIO                 1

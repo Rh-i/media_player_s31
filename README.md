@@ -4,6 +4,7 @@
 
 - 输入：microSD 本地播放（WAV / FLAC / MP3 / ADTS AAC / M4A AAC）、外部 I2S0+UART1、USB UAC2。
 - 输出：蓝牙 A2DP（SBC / AAC / AAC-ELD / LDAC，LHDC 可选编译）与有线 I2S1（最终主控板接 ES8389 内置耳放）。
+- HUSB 复合设备：UAC2 + CDC + HID + **USB MSC（SD 卡映射为 U 盘读卡器，可读写）**；开机异步自动挂载 SD 卡，Linux 主机识别为可移动磁盘并已实测挂载/读写（Windows/macOS 暂未适配验证）。
 - 最终主控板基于 **WT0132S31-S1**：2.4" QSPI AMOLED（RM690B0）、触摸、ES8389+模拟麦克风、RDA5807、RTC+QMI8658A、microSD、BQ24075RGTR、WS2812、拨轮编码器、SH1.0-10P（I2S0+UART1）、FUSB/HUSB。
 - 最终引脚唯一准绳：[user/docs/pinout.xlsx](user/docs/pinout.xlsx)；硬件方案见 [user/docs/companion-board-plan.md](user/docs/companion-board-plan.md)。
 
@@ -35,7 +36,7 @@
 - 音频：I2S1 MCLK/BCLK/LRCK/DOUT/DIN=GPIO15–19 → ES8389+模拟麦；RTCIIC（GPIO47/48，4.7k 上拉 3V3）接 RTC+QMI8658A。
 - 存储：SDIO GPIO20–25、SD_CD=GPIO1。
 - SH1.0-10P：2×+5V 输入、2×GND；I2S0 MCLK/BCLK/WS/DIN=GPIO52/51/50/49；UART1 TX/RX=GPIO53/54。
-- USB：USB1 FS=FUSB（GPIO33/34，USB Serial/JTAG）；USB2 HS=HUSB（模组 pin33/34，USB 设备）。
+- USB：USB1 FS=FUSB（GPIO33/34，USB Serial/JTAG）；USB2 HS=HUSB（模组 pin33/34，USB 设备，含 UAC2+CDC+HID+MSC U 盘）。
 - 其他：BQ24075RGTR（PGD=GPIO45、CHG=GPIO44、BAT_ADC=GPIO42）；WAKEPIN=GPIO0；编码器 ENCB/ENCS/ENCA=GPIO55/56/57；LEDD/WS2812=GPIO43；GPIO36/37/60/61 strap；GPIO35/38/39/40/46/58/59 NC；pin63 ANT 净空。
 
 ## 构建与烧录
