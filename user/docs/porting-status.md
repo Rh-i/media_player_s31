@@ -25,23 +25,23 @@
 - 其他：BQ24075RGTR（PGD=GPIO45、CHG=GPIO44、BAT_ADC=GPIO42）；WAKEPIN=GPIO0；编码器 ENCB/ENCS/ENCA=GPIO55/56/57；WS2812=GPIO43；GPIO36/37/60/61 strap；GPIO35/38/39/40/46/58/59 NC；GPIO26–32/41 保留；pin63 ANT 净空。
 - 统计：62 GPIO = 43 已分配 + 11 空闲/strap/NC + 8 保留/NC。
 
-## 当前 WT9932S31-TINY 开发板测试固件引脚
+## 代码引脚同步状态
 
-| GPIO | 测试用途 |
-|---|---|
-| 20–25 | SDIO D0–D3/CLK/CMD |
-| 49/50/51 | I2S0 RX BCLK/WS/DIN |
-| 43/44/45/35 | I2S1 TX BCLK/WS/DOUT/MCLK（测试固件） |
-| 52/53 | UART1 TX/RX |
-| 38/39/40 | 编码器 A/B/S（测试固件） |
-| 16/17/18、46/47/48、2/3/4 | 测试三路 I2C（诊断用） |
-| 19 | WS2812 |
-| 33/34 | FUSB USB Serial/JTAG |
-| 61 | BOOT |
+- 最终主控板引脚已同步到：`user/src/bsp/board_pins.h`（代码侧统一引脚表）、
+  `main/Kconfig.projbuild`、`sdkconfig.defaults.esp32s31` 以及各驱动默认值。
+- 已接入驱动的引脚：LEDD/WS2812=GPIO43；I2S0=GPIO49–52；I2S1=GPIO15–19
+  （TX 使用 15–18，DIN=19 预留）；UART1=GPIO53/54；编码器 ENCA/ENCB/ENCS=57/55/56；
+  SDIO=GPIO20–25 + SD_CD=GPIO1；I2C=UPIIC（GPIO6/7）与 RTCIIC（GPIO48/47）。
+- 尚未接入驱动的最终板引脚（RM690B0 QSPI、触摸、AMOLED_EN、LCD_TE、BQ24075、
+  WAKEPIN 等）固定在 `board_pins.h` 中，主控板对应驱动接入时直接引用。
+- `i2c_buses` 已从旧三路测试总线（16/17/18、46/47/48、2/3/4）重构为最终板两路
+  UPIIC/RTCIIC；控制台 `i2c` 命令支持 `scan [0|1|all]`。
+- 旧开发板测试引脚默认值已移除（LED=19、I2S1=43/44/45/MCLK35、UART=52/53、
+  编码器=38/39/40 等不再出现在代码默认配置中）。
 
 ## 尚未完成
 
 - 编码器交互映射（音量/切源/切输出/播放控制）。
 - 外部 I2S0 真实源与 UART1 协议联调。
-- 最终主控板外设驱动与界面：RM690B0/LVGL、触摸、ES8389、RDA5807、RTC、QMI8658A、BQ24075、WS2812/编码器交互；最终板引脚 Kconfig profile。
+- 最终主控板外设驱动与界面：RM690B0/LVGL、触摸、ES8389、RDA5807、RTC、QMI8658A、BQ24075、WS2812/编码器交互。
 - 蓝牙/UAC2 全 codec 回归、SD 异常/压力测试。

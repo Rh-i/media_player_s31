@@ -1,9 +1,9 @@
 /**
  * @file sd_card.h
- * @brief WT9932S31-TINY 板载 TF 卡（SDMMC slot0，4-bit，FATFS）。
+ * @brief WT0132S31-S1 最终主控板 microSD（SDMMC slot0，4-bit，FATFS）。
  *
- * 引脚固定：CLK=IO24, CMD=IO25, D0..D3=IO20..23；卡由板上 3.3 V 供电，
- * SD pad 由片上 LDO channel 1 供 1.8 V。本板没有 CD/WP 引脚。
+ * 引脚固定：D0..D3=GPIO20..23、CLK=GPIO24、CMD=GPIO25、SD_CD=GPIO1；
+ * 卡由板上 3.3 V 供电，SD pad 由片上 LDO channel 1 供 1.8 V，无 WP 引脚。
  */
 
 #ifndef USBPODS_SD_CARD_H

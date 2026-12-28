@@ -7,6 +7,8 @@
 
 #include <string.h>
 
+#include "bsp/board_pins.h"
+
 #include "driver/i2s_std.h"
 #include "driver/gpio.h"
 #include "esp_log.h"
@@ -14,14 +16,10 @@
 
 static const char *TAG = "i2s_in";
 
-#ifndef CONFIG_MEDIA_I2S_IN_BCLK_GPIO
-#define CONFIG_MEDIA_I2S_IN_BCLK_GPIO 49
-#endif
-#ifndef CONFIG_MEDIA_I2S_IN_WS_GPIO
-#define CONFIG_MEDIA_I2S_IN_WS_GPIO 50
-#endif
-#ifndef CONFIG_MEDIA_I2S_IN_DIN_GPIO
-#define CONFIG_MEDIA_I2S_IN_DIN_GPIO 51
+#if BOARD_I2S0_MCLK_GPIO >= 0
+#define I2S_IN_MCLK_PIN ((gpio_num_t)BOARD_I2S0_MCLK_GPIO)
+#else
+#define I2S_IN_MCLK_PIN I2S_GPIO_UNUSED
 #endif
 
 static i2s_chan_handle_t s_rx;
@@ -76,11 +74,14 @@ static bool create_rx(uint32_t rate_hz, uint8_t bits, i2s_in_role_t role)
             (bits == 24U) ? I2S_DATA_BIT_WIDTH_24BIT : I2S_DATA_BIT_WIDTH_16BIT,
             I2S_SLOT_MODE_STEREO),
         .gpio_cfg = {
-            .mclk = I2S_GPIO_UNUSED,
-            .bclk = (gpio_num_t)CONFIG_MEDIA_I2S_IN_BCLK_GPIO,
-            .ws = (gpio_num_t)CONFIG_MEDIA_I2S_IN_WS_GPIO,
+            /* Final board exposes I2S0_MCLK=GPIO52 on SH1.0-10P. S31 can
+               only drive MCLK as an output; in slave role leave it unused
+               so an external clock source is never fought. */
+            .mclk = (role == I2S_IN_ROLE_MASTER) ? I2S_IN_MCLK_PIN : I2S_GPIO_UNUSED,
+            .bclk = (gpio_num_t)BOARD_I2S0_BCLK_GPIO,
+            .ws = (gpio_num_t)BOARD_I2S0_WS_GPIO,
             .dout = I2S_GPIO_UNUSED,
-            .din = (gpio_num_t)CONFIG_MEDIA_I2S_IN_DIN_GPIO,
+            .din = (gpio_num_t)BOARD_I2S0_DIN_GPIO,
             .invert_flags = {
                 .mclk_inv = false,
                 .bclk_inv = false,
@@ -138,11 +139,12 @@ bool i2s_in_start(uint32_t rate_hz, uint8_t bits, i2s_in_role_t role)
     s_rate = rate_hz;
     s_bits = bits;
     s_running = true;
-    ESP_LOGI(TAG, "started %lu Hz %u-bit role=%s pins bclk=%d ws=%d din=%d",
+    ESP_LOGI(TAG, "started %lu Hz %u-bit role=%s pins bclk=%d ws=%d din=%d mclk=%d",
              (unsigned long)rate_hz, (unsigned)bits,
              (role == I2S_IN_ROLE_SLAVE) ? "slave" : "master",
-             CONFIG_MEDIA_I2S_IN_BCLK_GPIO, CONFIG_MEDIA_I2S_IN_WS_GPIO,
-             CONFIG_MEDIA_I2S_IN_DIN_GPIO);
+             BOARD_I2S0_BCLK_GPIO, BOARD_I2S0_WS_GPIO,
+             BOARD_I2S0_DIN_GPIO,
+             (role == I2S_IN_ROLE_MASTER) ? BOARD_I2S0_MCLK_GPIO : -1);
     return true;
 }
 

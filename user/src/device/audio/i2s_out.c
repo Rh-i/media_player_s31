@@ -7,6 +7,8 @@
 
 #include <string.h>
 
+#include "bsp/board_pins.h"
+
 #include "driver/i2s_std.h"
 #include "driver/gpio.h"
 #include "esp_log.h"
@@ -14,20 +16,8 @@
 
 static const char *TAG = "i2s_out";
 
-#ifndef CONFIG_MEDIA_I2S_OUT_BCLK_GPIO
-#define CONFIG_MEDIA_I2S_OUT_BCLK_GPIO 54
-#endif
-#ifndef CONFIG_MEDIA_I2S_OUT_WS_GPIO
-#define CONFIG_MEDIA_I2S_OUT_WS_GPIO 55
-#endif
-#ifndef CONFIG_MEDIA_I2S_OUT_DOUT_GPIO
-#define CONFIG_MEDIA_I2S_OUT_DOUT_GPIO 56
-#endif
-#ifndef CONFIG_MEDIA_I2S_OUT_MCLK_GPIO
-#define CONFIG_MEDIA_I2S_OUT_MCLK_GPIO 35
-#endif
-#if CONFIG_MEDIA_I2S_OUT_MCLK_GPIO >= 0
-#define I2S_OUT_MCLK_PIN ((gpio_num_t)CONFIG_MEDIA_I2S_OUT_MCLK_GPIO)
+#if BOARD_I2S1_MCLK_GPIO >= 0
+#define I2S_OUT_MCLK_PIN ((gpio_num_t)BOARD_I2S1_MCLK_GPIO)
 #else
 #define I2S_OUT_MCLK_PIN I2S_GPIO_UNUSED
 #endif
@@ -78,9 +68,11 @@ static bool create_tx(uint32_t rate_hz, uint8_t bits)
             I2S_SLOT_MODE_STEREO),
         .gpio_cfg = {
             .mclk = I2S_OUT_MCLK_PIN,
-            .bclk = (gpio_num_t)CONFIG_MEDIA_I2S_OUT_BCLK_GPIO,
-            .ws = (gpio_num_t)CONFIG_MEDIA_I2S_OUT_WS_GPIO,
-            .dout = (gpio_num_t)CONFIG_MEDIA_I2S_OUT_DOUT_GPIO,
+            .bclk = (gpio_num_t)BOARD_I2S1_BCLK_GPIO,
+            .ws = (gpio_num_t)BOARD_I2S1_WS_GPIO,
+            .dout = (gpio_num_t)BOARD_I2S1_DOUT_GPIO,
+            /* GPIO19 (I2S1_DIN ← ES8389 ASDOUT) is reserved for future
+               ES8389 ADC/analog-mic capture; TX-only path leaves it unused. */
             .din = I2S_GPIO_UNUSED,
             .invert_flags = {
                 .mclk_inv = false,
@@ -143,10 +135,10 @@ bool i2s_out_start(uint32_t rate_hz, uint8_t bits)
     s_rate = rate_hz;
     s_bits = bits;
     s_running = true;
-    ESP_LOGI(TAG, "started %lu Hz %u-bit pins bclk=%d ws=%d dout=%d mclk=%d",
+    ESP_LOGI(TAG, "started %lu Hz %u-bit pins bclk=%d ws=%d dout=%d mclk=%d (ES8389)",
              (unsigned long)rate_hz, (unsigned)bits,
-             CONFIG_MEDIA_I2S_OUT_BCLK_GPIO, CONFIG_MEDIA_I2S_OUT_WS_GPIO,
-             CONFIG_MEDIA_I2S_OUT_DOUT_GPIO, CONFIG_MEDIA_I2S_OUT_MCLK_GPIO);
+             BOARD_I2S1_BCLK_GPIO, BOARD_I2S1_WS_GPIO,
+             BOARD_I2S1_DOUT_GPIO, BOARD_I2S1_MCLK_GPIO);
     return true;
 }
 

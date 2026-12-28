@@ -6,7 +6,7 @@
  *
  * 使用示例:
  * @code
- *   bsp_led.init({.gpio_num = 37, .max_leds = 1});
+ *   bsp_led.init({.gpio_num = 43, .max_leds = 1});
  *   bsp_led.fill(0, 0, 0);
  *   bsp_led.set_rgb(0, 8, 0, 0);
  *   bsp_led.refresh();

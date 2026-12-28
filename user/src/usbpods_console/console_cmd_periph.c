@@ -1,6 +1,7 @@
 /**
  * @file console_cmd_periph.c
- * @brief Companion-board peripheral bring-up commands: I2C bus scan/read/write.
+ * @brief WT0132S31-S1 final main-board peripheral bring-up commands:
+ *        UPIIC/RTCIIC bus scan/read/write.
  */
 
 #include "console_internal.h"
@@ -65,10 +66,10 @@ static const char *parse_hex(const char *p, unsigned long max, unsigned long *ou
 
 static void i2c_print_bus_line(media_i2c_bus_t bus)
 {
-    int scl = -1, sda = -1, int_gpio = -1;
-    media_i2c_bus_pins(bus, &scl, &sda, &int_gpio);
-    console_printf("I2C_BUS bus=%d name=%s scl=%d sda=%d int=%d ready=%u speed=%lu\r\n",
-                   (int)bus, media_i2c_bus_name(bus), scl, sda, int_gpio,
+    int scl = -1, sda = -1;
+    media_i2c_bus_pins(bus, &scl, &sda);
+    console_printf("I2C_BUS bus=%d name=%s scl=%d sda=%d ready=%u speed=%lu\r\n",
+                   (int)bus, media_i2c_bus_name(bus), scl, sda,
                    media_i2c_bus_is_ready(bus) ? 1U : 0U,
                    (unsigned long)CONFIG_MEDIA_I2C_DEFAULT_SPEED_HZ);
 }
@@ -93,7 +94,7 @@ static void i2c_scan_cmd(const char *rest)
             long b = strtol(bus_arg, &end, 10);
             if (end == bus_arg || *end != '\0' ||
                 b < 0 || b >= (long)MEDIA_I2C_BUS_COUNT) {
-                console_out("ERR i2c scan [0|1|2|all] [speed_hz]\r\n");
+                console_out("ERR i2c scan [0|1|all] [speed_hz]\r\n");
                 return;
             }
             first_bus = last_bus = (int)b;
@@ -113,8 +114,8 @@ static void i2c_scan_cmd(const char *rest)
     const uint32_t shown_speed = (speed == 0U)
         ? (uint32_t)CONFIG_MEDIA_I2C_DEFAULT_SPEED_HZ : speed;
     for (int b = first_bus; b <= last_bus; ++b) {
-        int scl = -1, sda = -1, int_gpio = -1;
-        media_i2c_bus_pins((media_i2c_bus_t)b, &scl, &sda, &int_gpio);
+        int scl = -1, sda = -1;
+        media_i2c_bus_pins((media_i2c_bus_t)b, &scl, &sda);
         uint8_t addrs[16];
         const int count = media_i2c_bus_scan((media_i2c_bus_t)b, speed,
                                              addrs, sizeof(addrs));
@@ -220,7 +221,7 @@ bool console_cmd_periph(const char *line)
         for (int b = 0; b < (int)MEDIA_I2C_BUS_COUNT; ++b) {
             i2c_print_bus_line((media_i2c_bus_t)b);
         }
-        console_out("usage: i2c scan [0|1|2|all] [speed_hz] | "
+        console_out("usage: i2c scan [0|1|all] [speed_hz] | "
                     "i2c get <bus> <addr_hex> <reg_hex> [len] | "
                     "i2c set <bus> <addr_hex> <reg_hex> <byte_hex>...\r\n");
         return true;

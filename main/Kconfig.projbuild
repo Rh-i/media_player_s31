@@ -1,13 +1,18 @@
 menu "USBPods S31 Board"
 
+    # 最终主控板 WT0132S31-S1 引脚见 user/docs/pinout.xlsx；
+    # 代码侧引脚别名见 user/src/bsp/board_pins.h。
+
     config USBPODS_LED_GPIO
         int "Primary WS2812 GPIO number"
         range 0 62
-        default 19
+        default 43
         help
-            GPIO connected to the on-board WS2812. WT9932S31-TINY uses GPIO19.
+            GPIO connected to the on-board WS2812 data line (LEDD).
+            WT0132S31-S1 final main board uses GPIO43 with one pixel.
             The status task drives this pin and USBPODS_LED_GPIO_ALT together,
-            so one firmware can light either board's LED.
+            so one firmware can light either the main board or an older
+            bring-up board's LED.
 
     config USBPODS_LED_GPIO_ALT
         int "Second WS2812 GPIO number (-1 disables)"
@@ -15,8 +20,8 @@ menu "USBPods S31 Board"
         default -1
         help
             Optional second WS2812 data pin, driven with the same color as the
-            primary. WT9932S31-TINY has a single LED on GPIO19, so the default
-            is -1 (disabled). Set to 37 to support the older USBPods board.
+            primary. The final main board has a single LED on GPIO43, so the
+            default is -1 (disabled).
 
     config USBPODS_LED_COUNT
         int "WS2812 pixel count"
@@ -31,20 +36,35 @@ menu "USBPods S31 Board"
             Kept for compatibility with existing sdkconfig files. The current
             status LED task always updates every 10 ms with a 3 s rainbow cycle.
 
+    config MEDIA_I2S_IN_MCLK_GPIO
+        int "I2S0 input MCLK GPIO (-1 disables)"
+        range -1 61
+        default 52
+        help
+            MCLK for the external I2S0 input on SH1.0-10P. The final main
+            board routes GPIO52 to SH1.0-10P pin4. In master role S31 drives
+            this MCLK output; in slave role MCLK is left unused.
+
     config MEDIA_I2S_IN_BCLK_GPIO
-        int "I2S0 input BCLK GPIO (plan default)"
+        int "I2S0 input BCLK GPIO"
         range 0 61
-        default 49
+        default 51
+        help
+            External I2S0 input bit clock from SH1.0-10P pin5 (GPIO51).
 
     config MEDIA_I2S_IN_WS_GPIO
         int "I2S0 input WS GPIO"
         range 0 61
         default 50
+        help
+            External I2S0 input word select from SH1.0-10P pin7 (GPIO50).
 
     config MEDIA_I2S_IN_DIN_GPIO
         int "I2S0 input DIN GPIO"
         range 0 61
-        default 51
+        default 49
+        help
+            External I2S0 input data from SH1.0-10P pin8 (GPIO49).
 
     config MEDIA_I2S_IN_DEFAULT_MASTER
         bool "Start I2S0 input as master (default is slave)"
@@ -53,105 +73,93 @@ menu "USBPods S31 Board"
             Slave mode expects the external device to provide BCLK/WS and is
             also required for I2S1 TX -> I2S0 RX loopback testing.
 
+    config MEDIA_I2S_OUT_MCLK_GPIO
+        int "I2S1 output MCLK GPIO (optional, -1 disables)"
+        range -1 61
+        default 15
+        help
+            I2S1 master clock to ES8389 pin4. The final main board uses
+            GPIO15 for I2S1_MCLK. Set -1 to disable MCLK output.
+
     config MEDIA_I2S_OUT_BCLK_GPIO
         int "I2S1 output BCLK GPIO (wired audio)"
         range 0 61
-        default 43
+        default 16
         help
-            Dev-board bring-up default uses 43/44/45 (all below GPIO47)
-            for easy Dupont wiring to CS4344. Rev B companion board with
-            CS43131 can be set back to 54/55/56 in menuconfig.
+            I2S1 bit clock to ES8389 pin8 (GPIO16 on the final main board).
 
     config MEDIA_I2S_OUT_WS_GPIO
-        int "I2S1 output WS GPIO (wired audio)"
+        int "I2S1 output WS/LRCK GPIO (wired audio)"
         range 0 61
-        default 44
+        default 17
+        help
+            I2S1 word select/LRCK to ES8389 pin10 (GPIO17 on the final board).
 
     config MEDIA_I2S_OUT_DOUT_GPIO
         int "I2S1 output DOUT GPIO (wired audio)"
         range 0 61
-        default 45
-
-    config MEDIA_I2S_OUT_MCLK_GPIO
-        int "I2S1 output MCLK GPIO (optional, -1 disables)"
-        range -1 61
-        default 35
+        default 18
         help
-            Optional MCLK output for an external I2S slave DAC such as CS4344
-            during dev-board bring-up. The Rev B companion board uses CS43131
-            as the I2S master (no MCU MCLK needed), so GPIO35 can stay
-            unconnected there. Set -1 to disable MCLK output.
+            I2S1 playback data DOUT to ES8389 pin9 DSDIN (GPIO18).
+            GPIO19 (ES8389 ASDOUT / analog mic) is reserved for future I2S1 RX.
 
     config MEDIA_UART_EXT_TX_GPIO
         int "UART1 external TX GPIO"
         range 0 61
-        default 52
+        default 53
+        help
+            UART1 TX to SH1.0-10P pin9 (GPIO53) for external I2S/UART pairing.
 
     config MEDIA_UART_EXT_RX_GPIO
         int "UART1 external RX GPIO"
         range 0 61
-        default 53
+        default 54
+        help
+            UART1 RX from SH1.0-10P pin10 (GPIO54).
+
+    config MEDIA_SD_CD_GPIO
+        int "microSD card detect GPIO (-1 disables)"
+        range -1 61
+        default 1
+        help
+            Active-low microSD card detect input. The final main board routes
+            SD_CD to GPIO1. Set -1 on bring-up boards without card detect.
 
     config MEDIA_ENC_A_GPIO
         int "Rotary encoder A GPIO (PCNT, -1 disables)"
         range -1 61
-        default 38
+        default 57
 
     config MEDIA_ENC_B_GPIO
         int "Rotary encoder B GPIO (PCNT, -1 disables)"
         range -1 61
-        default 39
+        default 55
 
     config MEDIA_ENC_S_GPIO
         int "Rotary encoder switch GPIO (active low, -1 disables)"
         range -1 61
-        default 40
+        default 56
 
-    # ---- Companion board Rev B I2C buses (each module grouping) ----
-    config MEDIA_I2C0_SCL_GPIO
-        int "I2C0 (GTW623 touch) SCL GPIO"
+    # ---- WT0132S31-S1 final main board I2C buses ----
+    config MEDIA_I2C_UPIIC_SCL_GPIO
+        int "UPIIC SCL GPIO (ES8389 + RDA5807 + touch)"
         range 0 61
-        default 16
+        default 6
 
-    config MEDIA_I2C0_SDA_GPIO
-        int "I2C0 (GTW623 touch) SDA GPIO"
+    config MEDIA_I2C_UPIIC_SDA_GPIO
+        int "UPIIC SDA GPIO (ES8389 + RDA5807 + touch)"
         range 0 61
-        default 17
+        default 7
 
-    config MEDIA_I2C0_INT_GPIO
-        int "I2C0 touch INT GPIO"
-        range -1 61
-        default 18
-
-    config MEDIA_I2C1_SCL_GPIO
-        int "I2C1 (TCA9555) SCL GPIO"
+    config MEDIA_I2C_RTCIIC_SCL_GPIO
+        int "RTCIIC SCL GPIO (external RTC + QMI8658A)"
         range 0 61
-        default 47
-
-    config MEDIA_I2C1_SDA_GPIO
-        int "I2C1 (TCA9555) SDA GPIO"
-        range 0 61
-        default 46
-
-    config MEDIA_I2C1_INT_GPIO
-        int "I2C1 TCA9555 INT GPIO"
-        range -1 61
         default 48
 
-    config MEDIA_I2C_LP_SCL_GPIO
-        int "LP_I2C0 (MPU6050 + CS43131) SCL GPIO"
+    config MEDIA_I2C_RTCIIC_SDA_GPIO
+        int "RTCIIC SDA GPIO (external RTC + QMI8658A)"
         range 0 61
-        default 2
-
-    config MEDIA_I2C_LP_SDA_GPIO
-        int "LP_I2C0 (MPU6050 + CS43131) SDA GPIO"
-        range 0 61
-        default 3
-
-    config MEDIA_I2C_LP_INT_GPIO
-        int "LP_I2C0 MPU6050 INT GPIO"
-        range -1 61
-        default 4
+        default 47
 
     config MEDIA_I2C_DEFAULT_SPEED_HZ
         int "I2C default speed (Hz)"

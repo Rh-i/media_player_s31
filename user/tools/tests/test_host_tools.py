@@ -480,22 +480,81 @@ class SourceInvariantTests(unittest.TestCase):
 
     def test_pin_grouping_defaults(self) -> None:
         cfg = self.read("sdkconfig.defaults.esp32s31")
-        for token in ("CONFIG_MEDIA_I2S_IN_BCLK_GPIO=49",
+        for token in ("CONFIG_USBPODS_LED_GPIO=43",
+                      "CONFIG_MEDIA_SD_CD_GPIO=1",
+                      "CONFIG_MEDIA_I2S_IN_DIN_GPIO=49",
                       "CONFIG_MEDIA_I2S_IN_WS_GPIO=50",
-                      "CONFIG_MEDIA_I2S_IN_DIN_GPIO=51",
-                      "CONFIG_MEDIA_UART_EXT_TX_GPIO=52",
-                      "CONFIG_MEDIA_UART_EXT_RX_GPIO=53",
-                      "CONFIG_MEDIA_I2S_OUT_BCLK_GPIO=43",
-                      "CONFIG_MEDIA_I2S_OUT_WS_GPIO=44",
-                      "CONFIG_MEDIA_I2S_OUT_DOUT_GPIO=45"):
+                      "CONFIG_MEDIA_I2S_IN_BCLK_GPIO=51",
+                      "CONFIG_MEDIA_I2S_IN_MCLK_GPIO=52",
+                      "CONFIG_MEDIA_UART_EXT_TX_GPIO=53",
+                      "CONFIG_MEDIA_UART_EXT_RX_GPIO=54",
+                      "CONFIG_MEDIA_I2S_OUT_MCLK_GPIO=15",
+                      "CONFIG_MEDIA_I2S_OUT_BCLK_GPIO=16",
+                      "CONFIG_MEDIA_I2S_OUT_WS_GPIO=17",
+                      "CONFIG_MEDIA_I2S_OUT_DOUT_GPIO=18",
+                      "CONFIG_MEDIA_ENC_A_GPIO=57",
+                      "CONFIG_MEDIA_ENC_B_GPIO=55",
+                      "CONFIG_MEDIA_ENC_S_GPIO=56",
+                      "CONFIG_MEDIA_I2C_UPIIC_SCL_GPIO=6",
+                      "CONFIG_MEDIA_I2C_UPIIC_SDA_GPIO=7",
+                      "CONFIG_MEDIA_I2C_RTCIIC_SCL_GPIO=48",
+                      "CONFIG_MEDIA_I2C_RTCIIC_SDA_GPIO=47"):
             self.assertIn(token, cfg)
-        self.assertNotIn("CONFIG_MEDIA_I2S_OUT_BCLK_GPIO=42", cfg)
-        self.assertNotIn("CONFIG_MEDIA_I2S_OUT_DOUT_GPIO=55", cfg)
+        for stale in ("CONFIG_USBPODS_LED_GPIO=19",
+                      "CONFIG_MEDIA_I2S_IN_BCLK_GPIO=49",
+                      "CONFIG_MEDIA_I2S_OUT_BCLK_GPIO=43",
+                      "CONFIG_MEDIA_I2S_OUT_MCLK_GPIO=35",
+                      "CONFIG_MEDIA_UART_EXT_TX_GPIO=52",
+                      "CONFIG_MEDIA_ENC_A_GPIO=38",
+                      "CONFIG_MEDIA_I2C0_SCL_GPIO", "CONFIG_MEDIA_I2C1_SCL_GPIO",
+                      "CONFIG_MEDIA_I2C_LP_SCL_GPIO"):
+            self.assertNotIn(stale, cfg)
+        board_pins = self.read("user/src/bsp/board_pins.h")
+        for token in ("WT0132S31-S1", "BOARD_I2S0_DIN_GPIO", "BOARD_I2S0_WS_GPIO",
+                      "BOARD_I2S0_BCLK_GPIO", "BOARD_I2S0_MCLK_GPIO",
+                      "BOARD_I2S1_MCLK_GPIO", "BOARD_I2S1_BCLK_GPIO",
+                      "BOARD_I2S1_WS_GPIO", "BOARD_I2S1_DOUT_GPIO",
+                      "BOARD_I2S1_DIN_GPIO      19", "BOARD_UART1_TX_GPIO",
+                      "BOARD_UART1_RX_GPIO", "BOARD_SD_CD_GPIO",
+                      "BOARD_ENC_A_GPIO", "BOARD_ENC_B_GPIO", "BOARD_ENC_S_GPIO",
+                      "BOARD_UPIIC_SCL_GPIO", "BOARD_RTCIIC_SCL_GPIO",
+                      "BOARD_WAKEPIN_GPIO       0", "BOARD_TOUCH_RST_GPIO     2",
+                      "BOARD_AMOLED_EN_GPIO     3", "BOARD_LCD_TE_GPIO        4",
+                      "BOARD_TOUCH_INT_GPIO     5", "BOARD_LCD_RESX_GPIO      8",
+                      "BOARD_LCD_D3_GPIO        9", "BOARD_LCD_CSX_GPIO       10",
+                      "BOARD_LCD_D0_GPIO        11", "BOARD_LCD_SCLK_GPIO      12",
+                      "BOARD_LCD_D1_GPIO        13", "BOARD_LCD_D2_GPIO        14",
+                      "BOARD_BQ_BAT_ADC_GPIO    42", "BOARD_BQ_CHG_GPIO        44",
+                      "BOARD_BQ_PGD_GPIO        45",
+                      "CONFIG_MEDIA_I2S_IN_DIN_GPIO 49",
+                      "CONFIG_MEDIA_I2S_OUT_MCLK_GPIO 15",
+                      "CONFIG_MEDIA_UART_EXT_TX_GPIO 53",
+                      "CONFIG_MEDIA_ENC_A_GPIO 57"):
+            self.assertIn(token, board_pins)
+        # 驱动统一从 board_pins.h 取最终板引脚，不再各自维护旧开发板默认值。
+        i2s_in_c = self.read("user/src/device/audio/i2s_in.c")
+        i2s_out_c = self.read("user/src/device/audio/i2s_out.c")
+        uart_c = self.read("user/src/device/uart/uart_ext.c")
+        enc_c = self.read("user/src/device/input/rotary_encoder.c")
+        sd_c = self.read("user/src/device/storage/sd_card.c")
+        board_init = self.read("user/main/board/board_init.cpp")
+        for src in (i2s_in_c, i2s_out_c, uart_c, enc_c, sd_c, board_init):
+            self.assertIn('#include "bsp/board_pins.h"', src)
+        for src, stale in ((i2s_in_c, "CONFIG_MEDIA_I2S_IN_BCLK_GPIO"),
+                           (i2s_out_c, "CONFIG_MEDIA_I2S_OUT_BCLK_GPIO"),
+                           (uart_c, "CONFIG_MEDIA_UART_EXT_TX_GPIO"),
+                           (enc_c, "CONFIG_MEDIA_ENC_A_GPIO")):
+            self.assertNotIn(stale, src)
+        self.assertIn("BOARD_I2S0_MCLK_GPIO", i2s_in_c)
+        self.assertIn("BOARD_SD_CD_GPIO", sd_c)
+        self.assertIn("BOARD_LED_GPIO", board_init)
         html = self.read("user/tools/usbpods_webui/index.html")
-        self.assertIn("BCLK=GPIO43 / WS=GPIO44 / DOUT=GPIO45", html)
-        self.assertIn("Rev B 副机正式为 54/55/56", html)
-        self.assertIn("I2S0 RX on GPIO49/50/51", html)
-        self.assertIn("UART1 · TX=GPIO52 / RX=GPIO53", html)
+        self.assertIn("DIN=GPIO49 / WS=GPIO50 / BCLK=GPIO51 / MCLK=GPIO52", html)
+        self.assertIn("UART1（SH1.0-10P）· TX=GPIO53 / RX=GPIO54", html)
+        self.assertIn("MCLK=GPIO15 / BCLK=GPIO16 / WS=GPIO17 / DOUT=GPIO18", html)
+        self.assertIn("I2S1_DIN=GPIO19", html)
+        for stale in ("BCLK=GPIO43", "Rev B", "TX=GPIO52 / RX=GPIO53"):
+            self.assertNotIn(stale, html)
         pinout = self.read_pinout_xlsx()
         for token in ("方案说明", "芯片方位图", "S31_62GPIO", "模组64P",
                       "接口_SH1.0-10P", "接口_QSPI_AMOLED", "接口_电源_按键_Strap",
@@ -526,29 +585,26 @@ class SourceInvariantTests(unittest.TestCase):
                       "WAKEPIN", "ENCA", "WS2812", "2×+5V", "pin18",
                       "pin24", "43 已分配"):
             self.assertIn(token, plan)
-        cfg = self.read("sdkconfig.defaults.esp32s31")
-        for token in ("CONFIG_MEDIA_ENC_A_GPIO=38",
-                      "CONFIG_MEDIA_ENC_B_GPIO=39",
-                      "CONFIG_MEDIA_ENC_S_GPIO=40",
-                      "CONFIG_MEDIA_I2S_OUT_MCLK_GPIO=35",
-                      "CONFIG_MEDIA_I2C0_SCL_GPIO=16",
-                      "CONFIG_MEDIA_I2C0_SDA_GPIO=17",
-                      "CONFIG_MEDIA_I2C1_SCL_GPIO=47",
-                      "CONFIG_MEDIA_I2C1_SDA_GPIO=46",
-                      "CONFIG_MEDIA_I2C_LP_SCL_GPIO=2",
-                      "CONFIG_MEDIA_I2C_LP_SDA_GPIO=3"):
-            self.assertIn(token, cfg)
         i2c_h = self.read("user/src/device/periph/i2c_buses.h")
-        self.assertIn("media_i2c_bus_scan", i2c_h)
-        self.assertIn("media_i2c_bus_read_reg", i2c_h)
+        for token in ("media_i2c_bus_scan", "media_i2c_bus_read_reg",
+                      "MEDIA_I2C_BUS_UPIIC", "MEDIA_I2C_BUS_RTCIIC",
+                      "SCL=GPIO6", "SDA=GPIO7", "SCL=GPIO48", "SDA=GPIO47"):
+            self.assertIn(token, i2c_h)
+        for stale in ("MEDIA_I2C_BUS_TOUCH", "MEDIA_I2C_BUS_TCA",
+                      "MEDIA_I2C_BUS_LP", "LP_I2C_NUM_0"):
+            self.assertNotIn(stale, i2c_h)
         i2c_c = self.read("user/src/device/periph/i2c_buses.c")
-        self.assertIn("LP_I2C_NUM_0", i2c_c)
-        self.assertIn("I2C_NUM_0", i2c_c)
-        self.assertIn("I2C_NUM_1", i2c_c)
+        for token in ("I2C_NUM_0", "I2C_NUM_1", '"upiic"', '"rtciic"',
+                      "BOARD_UPIIC_SCL_GPIO", "BOARD_RTCIIC_SCL_GPIO"):
+            self.assertIn(token, i2c_c)
+        for stale in ("LP_I2C_NUM_0", "MEDIA_I2C_BUS_TOUCH", "MEDIA_I2C_BUS_TCA",
+                      "CONFIG_MEDIA_I2C0_SCL_GPIO"):
+            self.assertNotIn(stale, i2c_c)
         console = self.read("user/src/usbpods_console/console_cmd_periph.c")
         self.assertIn("I2C_SCAN", console)
+        self.assertIn("0|1|all", console)
         self.assertIn("console_cmd_periph", self.read("user/src/usbpods_console/console.c"))
-        self.assertIn("CONFIG_MEDIA_I2S_OUT_MCLK_GPIO", self.read("user/src/device/audio/i2s_out.c"))
+        self.assertIn("BOARD_I2S1_MCLK_GPIO", self.read("user/src/device/audio/i2s_out.c"))
 
     def test_lhdc_rollback_boundaries(self) -> None:
         cfg = self.read("sdkconfig.defaults.esp32s31")

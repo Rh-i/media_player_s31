@@ -5,22 +5,14 @@
 
 #include "device/input/rotary_encoder.h"
 
+#include "bsp/board_pins.h"
+
 #include "driver/gpio.h"
 #include "driver/pulse_cnt.h"
 #include "esp_log.h"
 #include "sdkconfig.h"
 
 static const char *TAG = "rotary_enc";
-
-#ifndef CONFIG_MEDIA_ENC_A_GPIO
-#define CONFIG_MEDIA_ENC_A_GPIO 13
-#endif
-#ifndef CONFIG_MEDIA_ENC_B_GPIO
-#define CONFIG_MEDIA_ENC_B_GPIO 14
-#endif
-#ifndef CONFIG_MEDIA_ENC_S_GPIO
-#define CONFIG_MEDIA_ENC_S_GPIO 15
-#endif
 
 static pcnt_unit_handle_t s_unit;
 static pcnt_channel_handle_t s_chan_a;
@@ -32,7 +24,7 @@ bool rotary_encoder_init(void)
     if (s_ready) {
         return true;
     }
-#if (CONFIG_MEDIA_ENC_A_GPIO < 0) || (CONFIG_MEDIA_ENC_B_GPIO < 0) || (CONFIG_MEDIA_ENC_S_GPIO < 0)
+#if (BOARD_ENC_A_GPIO < 0) || (BOARD_ENC_B_GPIO < 0) || (BOARD_ENC_S_GPIO < 0)
     ESP_LOGI(TAG, "disabled (rotary encoder pins set to -1)");
     return false;
 #else
@@ -50,12 +42,12 @@ bool rotary_encoder_init(void)
     };
     (void)pcnt_unit_set_glitch_filter(s_unit, &filter_cfg);
 
-    (void)gpio_pullup_en((gpio_num_t)CONFIG_MEDIA_ENC_A_GPIO);
-    (void)gpio_pullup_en((gpio_num_t)CONFIG_MEDIA_ENC_B_GPIO);
+    (void)gpio_pullup_en((gpio_num_t)BOARD_ENC_A_GPIO);
+    (void)gpio_pullup_en((gpio_num_t)BOARD_ENC_B_GPIO);
 
     pcnt_chan_config_t chan_a_cfg = {
-        .edge_gpio_num = CONFIG_MEDIA_ENC_A_GPIO,
-        .level_gpio_num = CONFIG_MEDIA_ENC_B_GPIO,
+        .edge_gpio_num = BOARD_ENC_A_GPIO,
+        .level_gpio_num = BOARD_ENC_B_GPIO,
     };
     err = pcnt_new_channel(s_unit, &chan_a_cfg, &s_chan_a);
     if (err != ESP_OK) {
@@ -63,8 +55,8 @@ bool rotary_encoder_init(void)
         return false;
     }
     pcnt_chan_config_t chan_b_cfg = {
-        .edge_gpio_num = CONFIG_MEDIA_ENC_B_GPIO,
-        .level_gpio_num = CONFIG_MEDIA_ENC_A_GPIO,
+        .edge_gpio_num = BOARD_ENC_B_GPIO,
+        .level_gpio_num = BOARD_ENC_A_GPIO,
     };
     err = pcnt_new_channel(s_unit, &chan_b_cfg, &s_chan_b);
     if (err != ESP_OK) {
@@ -90,7 +82,7 @@ bool rotary_encoder_init(void)
     (void)pcnt_unit_start(s_unit);
 
     const gpio_config_t io_cfg = {
-        .pin_bit_mask = (1ULL << CONFIG_MEDIA_ENC_S_GPIO),
+        .pin_bit_mask = (1ULL << BOARD_ENC_S_GPIO),
         .mode = GPIO_MODE_INPUT,
         .pull_up_en = GPIO_PULLUP_ENABLE,
         .pull_down_en = GPIO_PULLDOWN_DISABLE,
@@ -100,8 +92,8 @@ bool rotary_encoder_init(void)
 
     s_ready = true;
     ESP_LOGI(TAG, "ready A=%d B=%d S=%d",
-             CONFIG_MEDIA_ENC_A_GPIO, CONFIG_MEDIA_ENC_B_GPIO,
-             CONFIG_MEDIA_ENC_S_GPIO);
+             BOARD_ENC_A_GPIO, BOARD_ENC_B_GPIO,
+             BOARD_ENC_S_GPIO);
     return true;
 #endif
 }
@@ -135,10 +127,10 @@ bool rotary_encoder_pressed(void)
     if (!s_ready) {
         return false;
     }
-#if (CONFIG_MEDIA_ENC_S_GPIO < 0)
+#if (BOARD_ENC_S_GPIO < 0)
     return false;
 #else
-    return gpio_get_level((gpio_num_t)CONFIG_MEDIA_ENC_S_GPIO) == 0;
+    return gpio_get_level((gpio_num_t)BOARD_ENC_S_GPIO) == 0;
 #endif
 }
 

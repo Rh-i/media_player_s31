@@ -8,6 +8,8 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "bsp/board_pins.h"
+
 #include "driver/uart.h"
 #include "esp_log.h"
 #include "freertos/FreeRTOS.h"
@@ -15,13 +17,6 @@
 #include "sdkconfig.h"
 
 static const char *TAG = "uart_ext";
-
-#ifndef CONFIG_MEDIA_UART_EXT_TX_GPIO
-#define CONFIG_MEDIA_UART_EXT_TX_GPIO 52
-#endif
-#ifndef CONFIG_MEDIA_UART_EXT_RX_GPIO
-#define CONFIG_MEDIA_UART_EXT_RX_GPIO 53
-#endif
 
 static bool s_ready;
 static uint32_t s_baud;
@@ -65,8 +60,8 @@ bool uart_ext_init(uint32_t baud)
         (void)uart_driver_delete(UART_NUM_1);
         return false;
     }
-    err = uart_set_pin(UART_NUM_1, CONFIG_MEDIA_UART_EXT_TX_GPIO,
-                       CONFIG_MEDIA_UART_EXT_RX_GPIO,
+    err = uart_set_pin(UART_NUM_1, BOARD_UART1_TX_GPIO,
+                       BOARD_UART1_RX_GPIO,
                        UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE);
     if (err != ESP_OK) {
         ESP_LOGE(TAG, "set pin failed: %s", esp_err_to_name(err));
@@ -76,8 +71,8 @@ bool uart_ext_init(uint32_t baud)
     s_ready = true;
     s_baud = baud;
     ESP_LOGI(TAG, "ready UART1 %lu 8N1 tx=%d rx=%d",
-             (unsigned long)baud, CONFIG_MEDIA_UART_EXT_TX_GPIO,
-             CONFIG_MEDIA_UART_EXT_RX_GPIO);
+             (unsigned long)baud, BOARD_UART1_TX_GPIO,
+             BOARD_UART1_RX_GPIO);
     return true;
 }
 

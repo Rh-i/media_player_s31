@@ -1,6 +1,6 @@
 /**
  * @file sd_card.c
- * @brief TF 卡挂载实现（SDMMC slot0 + 片上 LDO1 1.8 V）+ 原始扇区读写（USB MSC）
+ * @brief microSD 挂载实现（WT0132S31-S1 SDMMC slot0 + 片上 LDO1 1.8 V）+ 原始扇区读写（USB MSC）
  */
 
 #include "device/storage/sd_card.h"
@@ -9,6 +9,9 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "bsp/board_pins.h"
+
+#include "driver/gpio.h"
 #include "esp_err.h"
 #include "esp_log.h"
 #include "esp_vfs_fat.h"
@@ -23,12 +26,6 @@ static const char *TAG = "sd_card";
 static const char *kMountPoint = "/sdcard";
 
 #define SD_LDO_CHANNEL_ID 1
-#define SD_CLK_GPIO 24
-#define SD_CMD_GPIO 25
-#define SD_D0_GPIO  20
-#define SD_D1_GPIO  21
-#define SD_D2_GPIO  22
-#define SD_D3_GPIO  23
 #define SD_SECTOR_SIZE 512U
 
 static sd_pwr_ctrl_handle_t s_pwr_ctrl;
@@ -119,15 +116,29 @@ bool sd_card_mount(void)
 
     sdmmc_slot_config_t slot_cfg = SDMMC_SLOT_CONFIG_DEFAULT();
     slot_cfg.width = 4;
+#if BOARD_SD_CD_GPIO >= 0
+    /* Final board wires SD_CD to GPIO1 (active low when card inserted);
+       enable the weak internal pull-up because the socket is an open switch. */
+    const gpio_config_t cd_cfg = {
+        .pin_bit_mask = (1ULL << BOARD_SD_CD_GPIO),
+        .mode = GPIO_MODE_INPUT,
+        .pull_up_en = GPIO_PULLUP_ENABLE,
+        .pull_down_en = GPIO_PULLDOWN_DISABLE,
+        .intr_type = GPIO_INTR_DISABLE,
+    };
+    (void)gpio_config(&cd_cfg);
+    slot_cfg.cd = (gpio_num_t)BOARD_SD_CD_GPIO;
+#else
     slot_cfg.cd = GPIO_NUM_NC;
-    slot_cfg.wp = GPIO_NUM_NC;
+#endif
+    slot_cfg.wp = GPIO_NUM_NC; /* final board has no WP pin */
 #if SOC_SDMMC_USE_GPIO_MATRIX
-    slot_cfg.clk = (gpio_num_t)SD_CLK_GPIO;
-    slot_cfg.cmd = (gpio_num_t)SD_CMD_GPIO;
-    slot_cfg.d0 = (gpio_num_t)SD_D0_GPIO;
-    slot_cfg.d1 = (gpio_num_t)SD_D1_GPIO;
-    slot_cfg.d2 = (gpio_num_t)SD_D2_GPIO;
-    slot_cfg.d3 = (gpio_num_t)SD_D3_GPIO;
+    slot_cfg.clk = (gpio_num_t)BOARD_SD_CLK_GPIO;
+    slot_cfg.cmd = (gpio_num_t)BOARD_SD_CMD_GPIO;
+    slot_cfg.d0 = (gpio_num_t)BOARD_SD_D0_GPIO;
+    slot_cfg.d1 = (gpio_num_t)BOARD_SD_D1_GPIO;
+    slot_cfg.d2 = (gpio_num_t)BOARD_SD_D2_GPIO;
+    slot_cfg.d3 = (gpio_num_t)BOARD_SD_D3_GPIO;
 #endif
 
     esp_vfs_fat_sdmmc_mount_config_t mount_cfg = {

@@ -9,7 +9,7 @@ user/
 ├── main/            应用入口（user/main/app_main.cpp、app/app.cpp、board/board_init.cpp）
 ├── components/      BTstack / FDK-AAC / LDAC / LHDC 的 IDF 包装组件
 ├── src/
-│   ├── bsp/         状态灯（WS2812/RMT）
+│   ├── bsp/         状态灯（WS2812/RMT）、board_pins.h 最终主控板引脚表
 │   ├── service/     日志、模式、设置、系统/内存/CPU 统计、audio_trace
 │   ├── device/      A2DP/BTstack 引擎、codec、UAC2、CDC、HCI VHCI
 │   ├── usbpods_console/  CDC 行命令控制台
@@ -25,7 +25,8 @@ user/
 `main/CMakeLists.txt` 只是薄壳，注册 `user/main/` 下的源文件，原因是 ESP-IDF 固定要求
 `<project>/main` 作为项目入口组件。
 
-`user/src` 各子目录与 `user/components/*` 都是 IDF 组件；`user/src/algorithm` 没有
+`user/src` 各子目录与 `user/components/*` 都是 IDF 组件；最终主控板 GPIO 以
+`user/src/bsp/board_pins.h`（与 `user/docs/pinout.xlsx`、Kconfig 默认值一致）为准；`user/src/algorithm` 没有
 `CMakeLists.txt`，不参与构建。`user/third_party/btstack`、`fdk-aac`、`ldacBT` 是 git
 submodule；`user/third_party/lhdcv5` 是 no_std + 自有分配器/FFI 的 S31 移植，直接入库。
 
@@ -64,7 +65,7 @@ idf.py build
 | CPU0 | `status_led` | 2 | WS2812 低亮度快速连续彩虹渐变（红→橙→黄→绿→青→蓝→紫，约 3 s 一圈，10 ms 刷新，峰值亮度 10/255） |
 | CPU1 | `btstack` | 10（16 KiB 栈） | BTstack run loop、AVDTP/A2DP/AVRCP；承载 LHDC Rust 句柄初始化（大块 Context 已 Box 到堆） |
 | CPU1 | Controller 任务 + 控制器中断 | 控制器默认优先级 | `CONFIG_BT_CTRL_PINNED_TO_CORE_CHOICE_1=y` 且 `bt_cfg.btdm.task_run_cpu=1` |
-| CPU1 | `sbc_enc` / `aac_enc` / `eld_enc` / `ldac_enc` / `lhdc_enc` | 6 | 各编码器独立任务；栈分别为 8/16/16/4/16 KiB（SBC/AAC/AAC-ELD/LHDC 事件唤醒 + 5–10 ms 兜底；LDAC 保留原轮询；`lhdc_enc` 热路径全量 IRAM） |
+| CPU1 | `sbc_enc` / `aac_enc` / `eld_enc` / `ldac_enc` / `lhdc_enc`（5 选 1） | 6 | 同一时刻只配置一个编码器；共用单块 16 KiB 内部静态栈 + TCB（`codec_task_create/delete`，不迁 PSRAM）；SBC/AAC/AAC-ELD/LHDC 事件唤醒 + 5–10 ms 兜底，LDAC 保留轮询；`lhdc_enc` 热路径全量 IRAM |
 | CPU1 | `asrc` | 8 | S31 硬件 ASRC（16-bit 重采样）；3 KiB 栈，输入环 1024 帧立体声 16-bit（4 KiB 内部 heap） |
 | CPU1 | `lhdc_bench` | 5 | 控制台诊断任务，32 KiB 栈，仅 `lhdcbench` 命令临时创建 |
 
@@ -95,19 +96,20 @@ idf.py build
   `.iram1.lhdc`）：120,412 B；静态 DRAM 合计 69,660 B（较 192k 版减少约 62 KiB）。
   `usbpods_s31.bin` 0x165140（1,462,592 B；较 v1.0.8 的 0x163770 增加约 6.5 KiB，
   主要来自本轮并发/唤醒、包型选择与静态检查）。
-- PCM slot 池已改为内部 heap 动态分配（`AAC-ELD` 约 11.5 KiB、`LHDC` 最大 46,080 B、
-  `AAC-LC` 最大 64 KiB），不再占用 64 KiB 静态 BSS；ACL 断开后释放。
+- PCM slot 池按当前 codec 动态分配（`AAC-ELD` 约 11.5 KiB、`SBC` 8 KiB、
+  `LDAC` 24–48 KiB、`LHDC` 30–46 KiB），优先 PSRAM、失败回退内部 heap，不再占用
+  64 KiB 静态 BSS；ACL 断开后释放。
 - `xIsrStack` 总计 8 KiB（双核各 4 KiB，`CONFIG_FREERTOS_ISR_STACKSIZE=4096`）；`hci_ringbuffer_storage` 约 6 KiB（0x1838）。
 
 已经落地的内部 RAM 收紧：
 
-- **PCM slot 池（动态内部 heap，上限 64 KiB）**：`a2dp_slots.c` 用固定状态数组
-  （FREE/FILLING/READY/LEASED，最多 64 slot）管理，缓冲区按当前 codec 的
-  `samples×2×bytes×slot_count` 从内部 heap 申请（AAC-ELD 6×480×4=11,520 B、SBC 8,192 B、
-  LDAC 32/48 KiB、AAC-LC 64 KiB、LHDC 30–46 KiB），ACL 断开时 `audio_slot_queue_release()`
-  释放；heap 分配/释放在 `s_slot_mux` 临界区外，锁内只交换指针，USB ISR 访问的仍是
-  内部 SRAM，实时拷贝路径不变。`audio_slot_queue_configure_*` 返回 bool，分配失败会让
-  codec 配置中止而不是静默开流。
+- **PCM slot 池（动态 PSRAM 优先，回退内部 heap）**：`a2dp_slots.c` 用固定状态数组
+  （FREE/FILLING/READY/LEASED，最多 48 slot）管理，缓冲区按当前 codec 的
+  `samples×2×bytes×slot_count` 从 PSRAM 优先申请、失败回退内部 heap（AAC-ELD
+  6×480×4=11,520 B、SBC 8,192 B、LDAC 24/48 KiB、AAC-LC 64 KiB、LHDC 30–46 KiB），
+  ACL 断开时 `audio_slot_queue_release()` 释放；heap 分配/释放在 `s_slot_mux` 临界区外，
+  锁内只交换指针，实时拷贝路径不变。`audio_slot_queue_configure_*` 返回 bool，
+  分配失败会让 codec 配置中止而不是静默开流。
 - **CDC TX/RX 环（4 KiB + 1 KiB）**：`usb_serial.c` 启动时优先分配到 PSRAM，失败
   回退内部 RAM；只在任务上下文访问，不走 ISR/DMA。环由 FreeRTOS mutex 保护
   （`s_txr_lock` / `s_rxr_lock`），不用自旋锁，避免在关中断期间访问 PSRAM 拉长

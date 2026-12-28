@@ -1,6 +1,6 @@
 /**
  * @file board_init.cpp
- * @brief 宿主板级初始化 — WROOM-3 N32R16 小板
+ * @brief 宿主板级初始化 — WT0132S31-S1 最终主控板
  */
 
 #include "board/board_init.hpp"
@@ -9,6 +9,7 @@
 #include "sdkconfig.h"
 
 #include "board/board_cfg.hpp"
+#include "bsp/board_pins.h"
 #include "device/audio/i2s_in.h"
 #include "device/audio/i2s_out.h"
 #include "device/input/rotary_encoder.h"
@@ -25,9 +26,9 @@ const char *TAG = "board";
 Status board_init(void)
 {
   BspLed::Config led_config = {};
-  led_config.gpio_num       = CONFIG_USBPODS_LED_GPIO;
-  led_config.gpio_num_alt   = CONFIG_USBPODS_LED_GPIO_ALT;
-  led_config.max_leds       = CONFIG_USBPODS_LED_COUNT;
+  led_config.gpio_num       = BOARD_LED_GPIO;
+  led_config.gpio_num_alt   = BOARD_LED_GPIO_ALT;
+  led_config.max_leds       = BOARD_LED_COUNT;
 
   /* LED 只用于状态显示，初始化失败不能阻断 USB 声卡和蓝牙启动。 */
   const Status led_status = bsp_led.init(led_config);

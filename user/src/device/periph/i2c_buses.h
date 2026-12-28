@@ -1,11 +1,14 @@
 /**
  * @file i2c_buses.h
- * @brief Companion board Rev B I2C bus bring-up / diagnostics.
+ * @brief WT0132S31-S1 final main-board I2C bring-up / diagnostics.
  *
- * Three independent hardware I2C controllers on ESP32-S31:
- *   bus 0 (HP I2C0):    GTW623 touch,       SCL=GPIO16, SDA=GPIO17, INT=GPIO18
- *   bus 1 (HP I2C1):    TCA9555,            SCL=GPIO47, SDA=GPIO46, INT=GPIO48
- *   bus 2 (LP_I2C0):    MPU6050 + CS43131,  SCL=GPIO2,  SDA=GPIO3,  INT=GPIO4
+ * Two hardware I2C controllers on ESP32-S31 (pin map in bsp/board_pins.h):
+ *   bus 0 (HP I2C0, UPIIC):  SCL=GPIO6,  SDA=GPIO7  — ES8389 + RDA5807 + touch
+ *   bus 1 (HP I2C1, RTCIIC): SCL=GPIO48, SDA=GPIO47 — external RTC + QMI8658A
+ *
+ * RTCIIC has 4.7k pull-ups to 3.3V (R21/R30); UPIIC device addresses and
+ * pull-ups follow the actual schematic/devices. The final main board has no
+ * TCA9555, MPU6050 or LP I2C bus.
  *
  * Buses are created lazily on first use so the normal USB/BT/SD firmware
  * still boots when no external modules are connected.
@@ -25,14 +28,13 @@ extern "C" {
 #endif
 
 typedef enum {
-    MEDIA_I2C_BUS_TOUCH = 0,
-    MEDIA_I2C_BUS_TCA = 1,
-    MEDIA_I2C_BUS_LP = 2,
+    MEDIA_I2C_BUS_UPIIC = 0,
+    MEDIA_I2C_BUS_RTCIIC = 1,
     MEDIA_I2C_BUS_COUNT
 } media_i2c_bus_t;
 
 const char *media_i2c_bus_name(media_i2c_bus_t bus);
-void media_i2c_bus_pins(media_i2c_bus_t bus, int *scl, int *sda, int *int_gpio);
+void media_i2c_bus_pins(media_i2c_bus_t bus, int *scl, int *sda);
 bool media_i2c_bus_is_ready(media_i2c_bus_t bus);
 
 /** Initialize (lazily) a bus. speed_hz=0 uses CONFIG_MEDIA_I2C_DEFAULT_SPEED_HZ. */
@@ -40,7 +42,7 @@ bool media_i2c_bus_init(media_i2c_bus_t bus, uint32_t speed_hz);
 
 /**
  * Probe 7-bit addresses 0x08..0x77.
- * Returns number of devices found (0..max_addrs) or -1 on bus error.
+ * Returns number of devices found (or total found if >max_addrs) or -1 on bus error.
  */
 int media_i2c_bus_scan(media_i2c_bus_t bus, uint32_t speed_hz,
                        uint8_t *addrs, size_t max_addrs);

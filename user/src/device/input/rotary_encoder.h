@@ -1,9 +1,9 @@
 /**
  * @file rotary_encoder.h
- * @brief 旋钮编码器（PCNT 正交 A/B + 按键 GPIO，开发板测试用）。
+ * @brief 拨轮/旋钮编码器（PCNT 正交 A/B + 按键 GPIO）。
  *
- * 默认引脚来自 Kconfig：A=IO13, B=IO14, S=IO15（按键低有效，内部上拉）。
- * 未来带屏副机的 TCA9555 编码器后端可复用同一事件接口。
+ * 最终主控板引脚（见 bsp/board_pins.h）：ENCA=GPIO57、ENCB=GPIO55、
+ * ENCS=GPIO56（按键低有效，内部上拉）。
  */
 
 #ifndef USBPODS_ROTARY_ENCODER_H
