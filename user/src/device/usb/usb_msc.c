@@ -43,7 +43,7 @@ typedef struct {
 } msc_io_req_t;
 
 /* 工作线程独占的 bounce buffer（大小与 CFG_TUD_MSC_EP_BUFSIZE 一致，
-   当前 16 KiB）：优先放 PSRAM，避免占用内部 SRAM；S31 SDMMC 支持 PSRAM
+   当前 60 KiB）：优先放 PSRAM，避免占用内部 SRAM；S31 SDMMC 支持 PSRAM
    DMA，不允许时回退内部 RAM。工作线程异步运行期间不再直接引用 TinyUSB
    class buffer（该 buffer 在总线复位后会被 CBW/CSW 复用）。 */
 static uint8_t *s_io_buf;

@@ -210,7 +210,7 @@ class SourceInvariantTests(unittest.TestCase):
     def test_usb_msc_composite_and_sd_raw(self) -> None:
         tusb = self.read("user/src/device/usb/tusb_config.h")
         self.assertIn("CFG_TUD_MSC                   1", tusb)
-        self.assertIn("CFG_TUD_MSC_EP_BUFSIZE        16384", tusb)
+        self.assertIn("CFG_TUD_MSC_EP_BUFSIZE        61440", tusb)
         desc_h = self.read("user/src/device/usb/usb_descriptors.h")
         self.assertIn("ITF_NUM_MSC", desc_h)
         desc_c = self.read("user/src/device/usb/usb_descriptors.c")

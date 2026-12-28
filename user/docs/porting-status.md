@@ -8,8 +8,8 @@
 - 独占路由：`route src usb|i2s|sd`、`route sink bt|wired`、`route fmt <auto|rate> <auto|16|24>`、`route stat`；有线只降不升，蓝牙仅 44.1k→48k 例外；位深 24→16 降低、16→24 填充。未选中的 UAC2 输入在 FIFO 直接丢弃；未选中的蓝牙输出停止供数/编码并清空 slot；SD/I2S 未播放时不生成蓝牙静音；SD 媒体任务优先级高于 USB 任务，避免 192k/24 解码被 UAC2 后台流打断。
 - 已修复：SD 16KiB 媒体缓冲、96k/24 FLAC 周期杂音、AAC-ELD 断音；LDAC slot 缩到 32 槽，LHDC 默认关闭，CPU0 负责 SD 解码、CPU1 负责音频输出/蓝牙。
 - WebUI：概览/诊断/媒体三页；媒体路由、蓝牙编码、I2S+UART、SD 浏览、有线 I2S、手动折叠/localStorage、重连按钮。
-- HUSB 复合增加 USB MSC：microSD 映射为可读写 U 盘（接口5，EP 0x02 OUT/0x87 IN，16KiB 缓冲）；独立工作线程 + bounce buffer 异步执行 SD 原始扇区读写，回调不阻塞在 SD 锁上；SD 使用 40MHz High Speed（不支持时自动回退 20MHz），开机在 USB 任务创建后异步挂载并支持主机 TUR 触发的挂载重试。与媒体播放/控制台共用 SD 互斥锁；主机 MSC 活跃时禁止设备侧 `sd write`。Linux 主机已验证挂载、16MiB 读写 SHA-256 校验、并发播放与 `sd umount` 后自动重挂。Windows/macOS 暂未适配验证。
-- 内部 RAM 优化：TinyUSB class 缓冲（MSC/CDC/HID/Audio 约 18KiB）经 `EXT_RAM_BSS_ATTR` 放 PSRAM；USB MSC bounce buffer 16KiB 与 worker 栈、媒体 16KiB stdio 缓冲、USB/外部 I2S 有线路由缓冲、PCM slot arena、硬件 ASRC ring、HCI 接收缓冲、蓝牙 SDP/扫描缓存、控制台测试缓冲、`status_led`/`usb_msc` 栈均迁 PSRAM（带内部回退）；5 个编码任务共用单块 16KiB 内部 RAM 栈（实时任务不迁 PSRAM）；`console`/`settings` 栈因 NVS/Flash 写入关闭 cache 的约束保留内部。实测内部空闲堆约 236KiB、最大连续块约 164KiB。NVS 写入并发已实测。
+- HUSB 复合增加 USB MSC：microSD 映射为可读写 U 盘（接口5，EP 0x02 OUT/0x87 IN，60KiB PSRAM 缓冲）；独立工作线程 + bounce buffer 异步执行 SD 原始扇区读写，回调不阻塞在 SD 锁上；SD 使用 40MHz High Speed（不支持时自动回退 20MHz），开机在 USB 任务创建后异步挂载并支持主机 TUR 触发的挂载重试。与媒体播放/控制台共用 SD 互斥锁；主机 MSC 活跃时禁止设备侧 `sd write`。Linux 主机已验证挂载、16/32MiB 读写 SHA-256 校验、并发播放与 `sd umount` 后自动重挂；60KiB 缓冲下实测写约 4.6MB/s、读约 6.9MB/s（SD 卡写速为当前主要瓶颈）。Windows/macOS 暂未适配验证。
+- 内部 RAM 优化：TinyUSB class 缓冲（MSC 60KiB + CDC/HID/Audio 约 62KiB）经 `EXT_RAM_BSS_ATTR` 放 PSRAM；USB MSC bounce buffer 60KiB 与 worker 栈、媒体 16KiB stdio 缓冲、USB/外部 I2S 有线路由缓冲、PCM slot arena、硬件 ASRC ring、HCI 接收缓冲、蓝牙 SDP/扫描缓存、控制台测试缓冲、`status_led`/`usb_msc` 栈均迁 PSRAM（带内部回退）；5 个编码任务共用单块 16KiB 内部 RAM 栈（实时任务不迁 PSRAM）；`console`/`settings` 栈因 NVS/Flash 写入关闭 cache 的约束保留内部。实测内部空闲堆约 236KiB、最大连续块约 164KiB。NVS 写入并发已实测。
 - 主机测试：28 项通过；WebUI JS 语法检查通过。
 
 ## 最终主控板引脚（定稿）

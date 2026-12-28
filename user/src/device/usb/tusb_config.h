@@ -45,8 +45,9 @@ extern "C" {
 #define CFG_TUD_HID_EP_BUFSIZE        8
 
 #define CFG_TUD_MSC                   1
-/* 512 B 扇区的多扇区缓冲；16 KiB 一次提交减少 SD 小事务延迟 */
-#define CFG_TUD_MSC_EP_BUFSIZE        16384
+/* 512 B 扇区的多扇区缓冲；60 KiB（120 扇区）一次提交，匹配主机 SCSI
+   写 burst，减少 SD 小事务延迟；缓冲位于 PSRAM，不占内部 SRAM。 */
+#define CFG_TUD_MSC_EP_BUFSIZE        61440
 #define CFG_TUD_MIDI                  0
 #define CFG_TUD_VENDOR                0
 #define CFG_TUD_AUDIO                 1
@@ -80,7 +81,7 @@ extern "C" {
 #define CFG_TUD_AUDIO_FUNC_1_CTRL_BUF_SZ                             96
 
 /* ---- 内存属性：S31 TinyUSB 使用 DWC2 slave FIFO（CPU 搬运），class
- * 端点缓冲（MSC 16KiB/CDC/audio 等）可放 PSRAM，节省内部 SRAM。 ---- */
+ * 端点缓冲（MSC 60KiB/CDC/audio 等）可放 PSRAM，节省内部 SRAM。 ---- */
 #ifndef CFG_TUSB_MEM_SECTION
 #define CFG_TUSB_MEM_SECTION EXT_RAM_BSS_ATTR
 #endif
