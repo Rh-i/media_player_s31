@@ -9,6 +9,7 @@
 #include "device/audio/i2s_in.h"
 #include "device/audio/i2s_out.h"
 #include "device/audio/pcm_resample.h"
+#include "esp_heap_caps.h"
 #include "esp_log.h"
 
 static const char *TAG = "i2s_route";
@@ -25,9 +26,37 @@ static uint32_t s_routed_frames;
 static uint32_t s_errors;
 static pcm_resampler_t s_rs;
 
-static int16_t s_pcm16[I2S_ROUTE_FRAMES * 2U];
-static uint8_t s_pcm24[I2S_ROUTE_FRAMES * 6U];
-static uint8_t s_out_buf[I2S_ROUTE_OUT_CAP * 6U];
+static int16_t *s_pcm16;
+static uint8_t *s_pcm24;
+static uint8_t *s_out_buf;
+static bool     s_bufs_ready;
+
+static uint8_t *route_buf_alloc(size_t bytes)
+{
+    uint8_t *p = (uint8_t *)heap_caps_aligned_alloc(
+        64U, bytes, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    if (p == NULL) {
+        p = (uint8_t *)heap_caps_aligned_alloc(
+            64U, bytes, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+    }
+    return p;
+}
+
+static bool route_bufs_ensure(void)
+{
+    if (s_bufs_ready) {
+        return true;
+    }
+    s_pcm16 = (int16_t *)route_buf_alloc((size_t)I2S_ROUTE_FRAMES * 2U * sizeof(int16_t));
+    s_pcm24 = route_buf_alloc((size_t)I2S_ROUTE_FRAMES * 6U);
+    s_out_buf = route_buf_alloc((size_t)I2S_ROUTE_OUT_CAP * 6U);
+    if (s_pcm16 == NULL || s_pcm24 == NULL || s_out_buf == NULL) {
+        ESP_LOGE(TAG, "buffer alloc failed");
+        return false;
+    }
+    s_bufs_ready = true;
+    return true;
+}
 
 void i2s_input_route_release(void)
 {
@@ -53,6 +82,9 @@ static void stop_wired(void)
 
 bool i2s_input_route_poll(void)
 {
+    if (!route_bufs_ensure()) {
+        return false;
+    }
     const bool running = i2s_in_is_running() &&
                          audio_route_source() == AUDIO_ROUTE_SOURCE_I2S &&
                          audio_route_i2s_is_playing();
@@ -118,7 +150,7 @@ bool i2s_input_route_poll(void)
     }
 
     const size_t out_frame_bytes = (target_bits == 24U) ? 6U : 4U;
-    const size_t out_cap = sizeof(s_out_buf) / out_frame_bytes;
+    const size_t out_cap = ((size_t)I2S_ROUTE_OUT_CAP * 6U) / out_frame_bytes;
     const void *in_buf = (bits == 16U) ? (const void *)s_pcm16 : (const void *)s_pcm24;
     const size_t out_frames = pcm_resampler_process(&s_rs, in_buf, frames, bits,
                                                     rate, target_rate,

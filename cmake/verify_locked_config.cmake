@@ -80,7 +80,9 @@ usbpods_expect(SPIRAM_SPEED "200")
 usbpods_expect(SPIRAM_USE_MALLOC "ON")
 usbpods_expect(SPIRAM_BOOT_HW_INIT "ON")
 usbpods_expect(SPIRAM_BOOT_INIT "ON")
-usbpods_expect(SPIRAM_IGNORE_NOTFOUND "OFF")
+# SPIRAM_IGNORE_NOTFOUND 在启用 external BSS 时不可见（Kconfig 依赖），
+# 改为锁定 ext BSS 开关，保证 TinyUSB/静态缓冲进入 PSRAM 的配置不漂移。
+usbpods_expect(SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY "ON")
 usbpods_expect(BT_ENABLED "ON")
 usbpods_expect(BT_CONTROLLER_ONLY "ON")
 usbpods_expect(BT_CONTROLLER_ENABLED "ON")

@@ -18,10 +18,12 @@
 #include <string.h>
 
 #include "freertos/FreeRTOS.h"
+#include "freertos/idf_additions.h"
 #include "freertos/queue.h"
 #include "freertos/task.h"
 #include "tusb.h"
 
+#include "esp_heap_caps.h"
 #include "esp_log.h"
 
 #include "device/storage/sd_card.h"
@@ -41,9 +43,10 @@ typedef struct {
 } msc_io_req_t;
 
 /* 工作线程独占的 bounce buffer（大小与 CFG_TUD_MSC_EP_BUFSIZE 一致，
-   当前 16 KiB）：避免在工作线程异步运行期间直接引用 TinyUSB class buffer
-   （该 buffer 在总线复位后会被 CBW/CSW 复用）。 */
-static uint8_t s_io_buf[CFG_TUD_MSC_EP_BUFSIZE] __attribute__((aligned(4)));
+   当前 16 KiB）：优先放 PSRAM，避免占用内部 SRAM；S31 SDMMC 支持 PSRAM
+   DMA，不允许时回退内部 RAM。工作线程异步运行期间不再直接引用 TinyUSB
+   class buffer（该 buffer 在总线复位后会被 CBW/CSW 复用）。 */
+static uint8_t *s_io_buf;
 static QueueHandle_t s_queue;
 static TaskHandle_t s_task;
 static _Atomic bool s_inflight;
@@ -81,7 +84,7 @@ static void usb_msc_worker(void *arg)
         int32_t result = TUD_MSC_RET_ERROR;
         uint32_t sector_count = 0U;
         uint32_t sector_size = 0U;
-        if (generation_current(req.generation) && sd_card_is_mounted() &&
+        if (s_io_buf != NULL && generation_current(req.generation) && sd_card_is_mounted() &&
             sd_card_get_capacity(&sector_count, &sector_size) &&
             sector_size == MSC_SECTOR_SIZE) {
             const uint64_t capacity_bytes = (uint64_t)sector_count * MSC_SECTOR_SIZE;
@@ -125,17 +128,39 @@ static void usb_msc_worker(void *arg)
     }
 }
 
+static uint8_t *io_buf_alloc(void)
+{
+    uint8_t *p = (uint8_t *)heap_caps_aligned_alloc(
+        64U, CFG_TUD_MSC_EP_BUFSIZE, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    if (p == NULL) {
+        p = (uint8_t *)heap_caps_aligned_alloc(
+            64U, CFG_TUD_MSC_EP_BUFSIZE,
+            MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA | MALLOC_CAP_8BIT);
+    }
+    return p;
+}
+
 void usb_msc_init(void)
 {
     if (s_queue != NULL) {
         return;
+    }
+    if (s_io_buf == NULL) {
+        s_io_buf = io_buf_alloc();
+        if (s_io_buf == NULL) {
+            ESP_LOGE(TAG, "MSC io buffer allocation failed");
+            return;
+        }
     }
     s_queue = xQueueCreate(1, sizeof(msc_io_req_t));
     if (s_queue == NULL) {
         ESP_LOGE(TAG, "MSC queue allocation failed");
         return;
     }
-    if (xTaskCreatePinnedToCore(usb_msc_worker, "usb_msc", 4096, NULL, 5, &s_task, 0) != pdPASS) {
+    /* 栈优先 PSRAM；创建失败则回退内部 RAM。 */
+    if (xTaskCreatePinnedToCoreWithCaps(usb_msc_worker, "usb_msc", 4096, NULL, 5, &s_task, 0,
+                                        MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT) != pdPASS &&
+        xTaskCreatePinnedToCore(usb_msc_worker, "usb_msc", 4096, NULL, 5, &s_task, 0) != pdPASS) {
         ESP_LOGE(TAG, "MSC worker task creation failed");
         vQueueDelete(s_queue);
         s_queue = NULL;
@@ -157,8 +182,8 @@ void usb_msc_request_mount(void)
 static int32_t msc_enqueue(bool write, uint8_t lun, uint32_t lba, uint32_t offset,
                            void *buffer, uint32_t bufsize)
 {
-    if (lun != 0U || s_queue == NULL || buffer == NULL || bufsize == 0U ||
-        bufsize > CFG_TUD_MSC_EP_BUFSIZE || !sd_card_is_mounted()) {
+    if (lun != 0U || s_queue == NULL || s_io_buf == NULL || buffer == NULL ||
+        bufsize == 0U || bufsize > CFG_TUD_MSC_EP_BUFSIZE || !sd_card_is_mounted()) {
         return TUD_MSC_RET_ERROR;
     }
 

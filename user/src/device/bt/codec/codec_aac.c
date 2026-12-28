@@ -281,7 +281,7 @@ static void aac_stop_task(void)
     if (task != NULL)
     {
         hwm = (unsigned)uxTaskGetStackHighWaterMark(task);
-        vTaskDelete(task);
+        codec_task_delete(&task);
     }
     codec_fdk_unlock();
     if (hwm != 0U)
@@ -610,8 +610,7 @@ void codec_aac_on_configuration(const uint8_t *packet){
     /* 20 KiB 栈相对峰值用量（HWM 实测约 11.7 KiB）过大；与 AAC-ELD
        同为 16 KiB，保留足够 FDK 编码调用余量，同时减少内部 RAM 占用。 */
     TaskHandle_t task = NULL;
-    if (xTaskCreatePinnedToCore(aac_encoder_task, "aac_enc", 16384, NULL, 6,
-                                &task, 1) != pdPASS)
+    if (codec_task_create(aac_encoder_task, "aac_enc", NULL, 6, 1, &task) != pdPASS)
     {
         ULOG_ERR("AAC: encoder task create failed — synchronous fallback\n");
         atomic_store(&s_aac_active, false);

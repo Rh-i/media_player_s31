@@ -8,6 +8,7 @@
 #include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "freertos/FreeRTOS.h"
+#include "freertos/idf_additions.h"
 #include "freertos/task.h"
 
 #include "board/board_cfg.hpp"
@@ -30,6 +31,22 @@ namespace
 {
 
 const char *TAG = "app";
+
+/* 非实时后台任务优先使用 PSRAM 栈，节省内部 SRAM；PSRAM 分配失败时
+   回退到内部 RAM。任务永不退出，无需 caps 删除路径。 */
+BaseType_t create_task_prefer_psram(TaskFunction_t fn, const char *name,
+                                    uint32_t stack_bytes, void *arg,
+                                    UBaseType_t priority, TaskHandle_t *out,
+                                    BaseType_t core)
+{
+  if (xTaskCreatePinnedToCoreWithCaps(
+          fn, name, stack_bytes, arg, priority, out, core,
+          MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT) == pdPASS)
+  {
+    return pdPASS;
+  }
+  return xTaskCreatePinnedToCore(fn, name, stack_bytes, arg, priority, out, core);
+}
 
 } // namespace
 
@@ -61,7 +78,7 @@ Status app_init(void)
      - CPU1：音频输出/处理：Controller、BTstack、全部蓝牙编码任务
        （SBC/AAC/AAC-ELD/LDAC/LHDC）、硬件 ASRC、USB/I2S 有线路由任务
        （i2s_input_task）和有线 I2S 写出任务（media_i2s） */
-  const BaseType_t created = xTaskCreatePinnedToCore(
+  const BaseType_t created = create_task_prefer_psram(
       status_led_task, "status_led", 2048, &bsp_led, 2, nullptr, 0);
   if (created != pdPASS)
   {
@@ -97,6 +114,8 @@ Status app_init(void)
     return Status::IO_ERROR;
   }
 
+  /* 控制台/设置任务可能触发 NVS 写入（会短暂关闭 flash cache），栈必须在
+     内部 RAM；仅无 flash 写入的低频后台任务使用 PSRAM 栈。 */
   const BaseType_t console_created = xTaskCreatePinnedToCore(
       console_task, "console", 4096, nullptr, 3, nullptr, 0);
   if (console_created != pdPASS)
@@ -124,15 +143,19 @@ Status app_init(void)
   TaskHandle_t media_handle = nullptr;
   if (s_media_task_stack != nullptr)
   {
+    /* SD 解码/蓝牙重采样在 CPU0 上；必须高于 USB 任务(prio 7)。UAC2 主机
+       音频完成事件在播放期间若持续抢占，会让 192k/24 解码错过 1 ms 节拍，
+       蓝牙 slot 队列随之溢出丢样。UAC2 作为音源时媒体任务处于阻塞态，
+       不会影响 UAC2 路径。 */
     media_handle = xTaskCreateStaticPinnedToCore(
         media_task, "media",
         (configSTACK_DEPTH_TYPE)(kMediaTaskStackBytes / sizeof(StackType_t)),
-        nullptr, 3, s_media_task_stack, &s_media_task_tcb, 0);
+        nullptr, 8, s_media_task_stack, &s_media_task_tcb, 0);
   }
   if (media_handle == nullptr)
   {
     ESP_LOGW(TAG, "media PSRAM stack unavailable; using internal stack");
-    if (xTaskCreatePinnedToCore(media_task, "media", 16384, nullptr, 3, nullptr, 0) != pdPASS)
+    if (xTaskCreatePinnedToCore(media_task, "media", 16384, nullptr, 8, nullptr, 0) != pdPASS)
     {
       ESP_LOGE(TAG, "create media task failed");
       return Status::IO_ERROR;

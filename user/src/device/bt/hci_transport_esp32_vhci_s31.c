@@ -66,6 +66,7 @@
 #include "btstack_audio.h"
 #include "hci_transport_esp32_vhci.h"
 #include "service/system/audio_trace.h"
+#include "esp_attr.h"
 #include "esp_timer.h"
 
 #include "freertos/FreeRTOS.h"
@@ -90,7 +91,7 @@ static void (*transport_packet_handler)(uint8_t packet_type, uint8_t *packet, ui
 
 // ring buffer for incoming HCI packets. Each packet has 2 byte len tag + H4 packet type + packet itself
 #define MAX_NR_HOST_EVENT_PACKETS 4
-static uint8_t hci_ringbuffer_storage[HCI_HOST_ACL_PACKET_NUM   * (2 + 1 + HCI_ACL_HEADER_SIZE + HCI_HOST_ACL_PACKET_LEN) +
+static EXT_RAM_BSS_ATTR uint8_t hci_ringbuffer_storage[HCI_HOST_ACL_PACKET_NUM   * (2 + 1 + HCI_ACL_HEADER_SIZE + HCI_HOST_ACL_PACKET_LEN) +
                                       HCI_HOST_SCO_PACKET_NUM   * (2 + 1 + HCI_SCO_HEADER_SIZE + HCI_HOST_SCO_PACKET_LEN) +
                                       (2U * MAX_NR_HOST_EVENT_PACKETS) * (2 + 1 + HCI_EVENT_BUFFER_SIZE)];
 
@@ -110,7 +111,7 @@ static volatile uint32_t s_nocp_events;
 static volatile uint32_t s_nocp_packets;
 
 // incoming packet buffer
-static uint8_t hci_packet_with_pre_buffer[HCI_INCOMING_PRE_BUFFER_SIZE + HCI_INCOMING_PACKET_BUFFER_SIZE]; // packet type + max(acl header + acl payload, event header + event data)
+static EXT_RAM_BSS_ATTR uint8_t hci_packet_with_pre_buffer[HCI_INCOMING_PRE_BUFFER_SIZE + HCI_INCOMING_PACKET_BUFFER_SIZE]; // packet type + max(acl header + acl payload, event header + event data)
 static uint8_t * hci_receive_buffer = &hci_packet_with_pre_buffer[HCI_INCOMING_PRE_BUFFER_SIZE];
 
 static SemaphoreHandle_t ring_buffer_mutex;

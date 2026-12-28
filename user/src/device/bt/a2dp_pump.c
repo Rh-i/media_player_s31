@@ -14,6 +14,7 @@ static uint32_t               s_last_pump_ms;
 static uint32_t               s_credit_remainder;
 static uint32_t               s_credit_rate;
 static bool                   s_silence_active;
+static bool                   s_pump_active;
 static uint32_t               s_last_heartbeat_ms;
 static uint32_t               s_tx_last_pkts;
 static uint32_t               s_tx_last_progress_ms;
@@ -66,6 +67,37 @@ static void push_silence(uint32_t frames)
 static void audio_pump(btstack_timer_source_t *ts)
 {
     const uint32_t now = btstack_run_loop_get_time_ms();
+
+    /* 严格单输入/单输出：未选中的蓝牙输出或未在播放的 SD/I2S 输入
+       直接停掉本泵并清空预编码包/PCM slot，编码任务随 check_is_streaming()
+       一起休眠；只保留 timer 以便切回 BT 或开始时立即恢复。 */
+    if (!check_is_streaming())
+    {
+        if (s_pump_active)
+        {
+            s_pump_active = false;
+            s_silence_active = false;
+            usbpods_asrc_flush();
+            audio_slot_request_flush(false);
+            flush_codec_packets();
+        }
+        btstack_run_loop_set_timer(ts, audio_timer_interval);
+        btstack_run_loop_add_timer(ts);
+        return;
+    }
+    if (!s_pump_active)
+    {
+        s_pump_active = true;
+        s_silence_active = false;
+        s_last_pump_ms = now;
+        s_credit_rate = 0U;
+        s_credit_remainder = 0U;
+        media_tracker.samples_ready = 0U;
+        s_last_heartbeat_ms = now;
+        s_tx_last_pkts = a2dp_source_tx_packets();
+        s_tx_last_progress_ms = now;
+    }
+
     uint32_t       elapsed = now - s_last_pump_ms;
     if (elapsed > 100U)
     {
@@ -259,6 +291,7 @@ void audio_pump_start(void)
     audio_slot_request_flush(false);
     flush_codec_packets();
     s_streaming    = true;
+    s_pump_active  = false;
     s_last_pump_ms = btstack_run_loop_get_time_ms();
     s_credit_remainder = 0U;
     s_credit_rate      = 0U;
@@ -295,6 +328,7 @@ void audio_pump_stop(void)
         return;
     }
     s_streaming = false;
+    s_pump_active = false;
     s_silence_active = false;
     gap_connectable_control(1);
     usbpods_asrc_flush();

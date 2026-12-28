@@ -264,15 +264,15 @@ static void lhdc_enc_task_retire(void)
     s_enc_task = NULL;
     portEXIT_CRITICAL_SAFE(&s_enc_task_mux);
     if (t != NULL) {
-        vTaskDelete(t);
+        codec_task_delete(&t);
     }
 }
 
 static bool lhdc_enc_task_start(UBaseType_t prio, uint8_t core)
 {
     TaskHandle_t h = NULL;
-    if (xTaskCreatePinnedToCore(lhdc_encoder_task, "lhdc_enc", 16384, NULL,
-                                prio, &h, core) != pdPASS) {
+    if (codec_task_create(lhdc_encoder_task, "lhdc_enc", NULL, prio, core,
+                          &h) != pdPASS) {
         return false;
     }
     s_enc_core = core;

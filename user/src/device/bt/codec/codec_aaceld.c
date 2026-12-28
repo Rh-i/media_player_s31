@@ -440,7 +440,7 @@ static void aaceld_stop_task(void)
     if (task != NULL)
     {
         hwm = (unsigned)uxTaskGetStackHighWaterMark(task);
-        vTaskDelete(task);
+        codec_task_delete(&task);
     }
     codec_fdk_unlock();
     if (hwm != 0U)
@@ -678,8 +678,8 @@ void codec_aaceld_on_configuration(const uint8_t *packet)
     atomic_store(&s_eld_active, true);
     const uint8_t eld_core = bt_core_mode_eld_core(bt_core_mode_load());
     TaskHandle_t task = NULL;
-    if (xTaskCreatePinnedToCore(aaceld_encoder_task, "eld_enc", 16384, NULL, 8,
-                                &task, eld_core) != pdPASS) {
+    if (codec_task_create(aaceld_encoder_task, "eld_enc", NULL, 8, eld_core,
+                          &task) != pdPASS) {
         ULOG_ERR("AAC-ELD: encoder task create failed — aborting setup\n");
         atomic_store(&s_eld_active, false);
         task = NULL;

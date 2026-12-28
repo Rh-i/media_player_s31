@@ -14,6 +14,8 @@
 #ifndef _TUSB_CONFIG_H_
 #define _TUSB_CONFIG_H_
 
+#include "esp_attr.h"
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -77,9 +79,10 @@ extern "C" {
 /* 6 个采样率范围 = 2 + 6×12 = 74 B；控制缓冲留到 96 B。 */
 #define CFG_TUD_AUDIO_FUNC_1_CTRL_BUF_SZ                             96
 
-/* ---- 内存属性：S31 内部 SRAM 可被 DWC2 DMA 访问 ---- */
+/* ---- 内存属性：S31 TinyUSB 使用 DWC2 slave FIFO（CPU 搬运），class
+ * 端点缓冲（MSC 16KiB/CDC/audio 等）可放 PSRAM，节省内部 SRAM。 ---- */
 #ifndef CFG_TUSB_MEM_SECTION
-#define CFG_TUSB_MEM_SECTION
+#define CFG_TUSB_MEM_SECTION EXT_RAM_BSS_ATTR
 #endif
 
 #ifndef CFG_TUSB_MEM_ALIGN

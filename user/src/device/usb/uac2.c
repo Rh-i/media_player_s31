@@ -20,11 +20,13 @@
 #include "tusb.h"
 #include "usb_descriptors.h"
 
+#include "esp_attr.h"
 #include "esp_err.h"
 #include "esp_log.h"
 #include "freertos/FreeRTOS.h"
 #include "service/system/audio_trace.h"
 #include "esp_private/usb_phy.h"
+#include "device/audio/audio_route.h"
 #include "device/usb/usb_serial.h"
 #include "device/usb/usb_msc.h"
 
@@ -40,7 +42,7 @@ static _Atomic uint8_t s_alt_setting;
 static _Atomic uint32_t s_rx_bytes;
 static _Atomic uint32_t s_rx_packets;
 
-static int32_t spk_buf[CFG_TUD_AUDIO_FUNC_1_EP_OUT_SZ_MAX / 4];
+static EXT_RAM_BSS_ATTR int32_t spk_buf[CFG_TUD_AUDIO_FUNC_1_EP_OUT_SZ_MAX / 4];
 
 /* master + 2 声道 */
 static _Atomic int8_t  mute[CFG_TUD_AUDIO_FUNC_1_N_CHANNELS_RX + 1];
@@ -574,6 +576,16 @@ bool tud_audio_rx_done_isr(uint8_t rhport, uint16_t n_bytes_received,
     (void)func_id;
     (void)ep_out;
     (void)cur_alt_setting;
+
+    /* 当前音源不是 UAC2 时，主机若仍在后台推音频流（系统声音/PipeWire
+       等），数据必须从 TinyUSB FIFO 排掉，但没必要再拷贝、更新统计和
+       分发到 SD/I2S 路由。只清空 FIFO，减少 CPU0 占用，避免与 SD 解码
+       争抢导致蓝牙 PCM slot 丢样。 */
+    if (audio_route_source() != AUDIO_ROUTE_SOURCE_USB)
+    {
+        (void)tud_audio_clear_ep_out_ff();
+        return true;
+    }
 
     if (n_bytes_received > sizeof(spk_buf))
     {

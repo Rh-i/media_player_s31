@@ -2,6 +2,7 @@
 #include "btstack_avdtp_source.h"
 
 #include "service/settings/pair_slots.h"
+#include "esp_attr.h"
 
 #include <stdarg.h>
 #include <stdint.h>
@@ -17,7 +18,7 @@ typedef struct
     char    name[PAIR_SLOT_NAME_LEN];
 } scan_name_entry_t;
 
-static scan_name_entry_t s_scan_names[SCAN_NAME_CACHE];
+static EXT_RAM_BSS_ATTR scan_name_entry_t s_scan_names[SCAN_NAME_CACHE];
 static uint8_t           s_scan_name_count;
 
 void emit_event(const char *fmt, ...)

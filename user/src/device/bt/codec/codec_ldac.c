@@ -17,6 +17,7 @@
 #include "esp_timer.h"
 
 #include "codec.h"
+#include "codec_wake.h"
 #include "codec_pkt_pool.h"
 #include "../a2dp_engine.h"
 #include "../btstack_avdtp_source.h"   /* AUDIO_SLOT_COUNT_* */
@@ -517,8 +518,8 @@ void codec_ldac_on_configuration(const uint8_t *packet){
     s_send_retry_pending = false;
 
     if (s_enc_task == NULL) {
-        if (xTaskCreatePinnedToCore(ldac_encoder_task, "ldac_enc", 4096, NULL, 6,
-                                    &s_enc_task, 1) != pdPASS) {
+        if (codec_task_create(ldac_encoder_task, "ldac_enc", NULL, 6, 1,
+                              &s_enc_task) != pdPASS) {
             s_enc_task = NULL;
             ULOG_ERR("LDAC: encoder task create failed\n");
             codec_pkt_pool_release(CODEC_PKT_OWNER_LDAC);
@@ -567,8 +568,7 @@ static void ldac_release(void){
     {
         ULOG_LITE("ldac_enc stack HWM: %u\n",
                   (unsigned)uxTaskGetStackHighWaterMark(s_enc_task));
-        vTaskDelete(s_enc_task);
-        s_enc_task = NULL;
+        codec_task_delete(&s_enc_task);
     }
     if (handleABR != NULL) {
         ldac_ABR_free_handle(handleABR);

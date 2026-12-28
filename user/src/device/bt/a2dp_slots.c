@@ -178,8 +178,15 @@ bool audio_slot_queue_configure_bytes(uint16_t samples_per_slot, uint8_t slot_co
     uint8_t *old_buf = NULL;
     if (s_slot_buf == NULL || s_slot_buf_cap < need)
     {
+        /* slot 数据只由任务上下文读写（USB 回调实际在 TinyUSB 任务中执行），
+           优先放 PSRAM，节省内部 SRAM；失败时回退内部 RAM。 */
         new_buf = (uint8_t *)heap_caps_malloc(
-            need, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+            need, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+        if (new_buf == NULL)
+        {
+            new_buf = (uint8_t *)heap_caps_malloc(
+                need, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+        }
         if (new_buf == NULL)
         {
             ESP_LOGE(TAG, "slot arena alloc %lu failed", (unsigned long)need);

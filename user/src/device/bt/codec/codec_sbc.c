@@ -268,7 +268,7 @@ static void sbc_stop_task(void)
     {
         ULOG_LITE("sbc_enc stack HWM: %u\n",
                   (unsigned)uxTaskGetStackHighWaterMark(task));
-        vTaskDelete(task);
+        codec_task_delete(&task);
     }
     if (s_sbc_lock != NULL)
     {
@@ -545,8 +545,7 @@ void codec_sbc_on_configuration(const uint8_t *packet){
     sbc_pkt_reset();
     atomic_store(&s_sbc_active, true);
     TaskHandle_t task = NULL;
-    if (xTaskCreatePinnedToCore(sbc_encoder_task, "sbc_enc", 8192, NULL, 6,
-                                &task, 1) != pdPASS)
+    if (codec_task_create(sbc_encoder_task, "sbc_enc", NULL, 6, 1, &task) != pdPASS)
     {
         ULOG_ERR("SBC: encoder task create failed — synchronous fallback\n");
         atomic_store(&s_sbc_active, false);

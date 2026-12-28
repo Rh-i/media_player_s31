@@ -119,11 +119,12 @@ idf.py build
   530 ms / 500 ms 的重传/调度抖动上限。
 - **AAC-ELD 关闭 SBR 模块**：`aacEncOpen(0x01, ...)` 省掉未使用的工作区，init 后读回
   `AACENC_SBR_MODE` 校验为 0。
-- **任务栈**：`btstack` 16384、`ldac_enc` 4096、`status_led` 2048、`eld_enc` 16384、
-  `sbc_enc` 8192、`aac_enc` 16384、`lhdc_enc` 16384、`asrc` 3072；USB/console/settings
-  各 4096（ASRC 3 KiB 栈依据活跃 44.1k/24 阶段实测 HWM 余量约 3 KiB 配置，复测可看 `tasks`）。
-  编码任务栈都在内部 RAM 动态分配，切换 codec 时释放/重建；任务退休/释放前会打印
-  `stack HWM` 日志（LHDC 句柄初始化也在连接时打印当前任务 HWM）。
+- **任务栈**：`btstack` 16384、`asrc` 3072；USB/console/settings 各 4096。
+  5 个编码任务（SBC/AAC/AAC-ELD/LDAC/LHDC）同一时刻只配置一个，现共用单块
+  16 KiB 内部 RAM 静态栈（`codec_wake.c` 的 `codec_task_create/delete`），不占 PSRAM；
+  `status_led`/`usb_msc` 栈在 PSRAM，`console`/`settings` 因 NVS/Flash 关闭 cache 约束
+  保留内部 RAM（ASRC 3 KiB 栈依据活跃 44.1k/24 阶段实测 HWM 余量约 3 KiB 配置，
+  复测可看 `tasks`）。任务退休/释放前会打印 `stack HWM` 日志。
 - **LHDC workspace 上限收敛到 96k**：`Parameters::new()` 的 `Context::new` 上限从
   192k 降至 96k，`MAX_ENC_FRAME_SAMPLE` 960→480；workspace boxed heap 约 85.3→42.6 KiB +
   `input_cbuf/enc_in_buf/enc_out_buf` 23.0→11.5 KiB（总 heap payload 约 111.5→58.6 KiB）。

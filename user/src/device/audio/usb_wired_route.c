@@ -38,10 +38,21 @@ static TickType_t s_last_data_tick;
 static bool     s_had_data;
 
 static pcm_resampler_t s_rs;
-static uint8_t s_in_buf[USB_WIRED_POLL_FRAMES * 6U];
-static uint8_t s_out_buf[USB_WIRED_OUT_CAP * 6U];
+static uint8_t *s_in_buf;
+static uint8_t *s_out_buf;
 
 static usb_wired_route_stats_t s_stats;
+
+static uint8_t *route_buf_alloc(size_t bytes)
+{
+    uint8_t *p = (uint8_t *)heap_caps_aligned_alloc(
+        64U, bytes, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    if (p == NULL) {
+        p = (uint8_t *)heap_caps_aligned_alloc(
+            64U, bytes, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+    }
+    return p;
+}
 
 static uint8_t *slot_ptr(uint32_t idx)
 {
@@ -53,13 +64,15 @@ void usb_wired_route_init(void)
     if (s_ring_ready) {
         return;
     }
-    s_ring = (uint8_t *)heap_caps_malloc((size_t)USB_WIRED_RING_FRAMES * 6U,
-                                         MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
-    if (s_ring == NULL) {
-        ESP_LOGE(TAG, "ring alloc failed");
+    const size_t ring_bytes = (size_t)USB_WIRED_RING_FRAMES * 6U;
+    s_ring = route_buf_alloc(ring_bytes);
+    s_in_buf = route_buf_alloc((size_t)USB_WIRED_POLL_FRAMES * 6U);
+    s_out_buf = route_buf_alloc((size_t)USB_WIRED_OUT_CAP * 6U);
+    if (s_ring == NULL || s_in_buf == NULL || s_out_buf == NULL) {
+        ESP_LOGE(TAG, "buffer alloc failed");
         return;
     }
-    memset(s_ring, 0, (size_t)USB_WIRED_RING_FRAMES * 6U);
+    memset(s_ring, 0, ring_bytes);
     memset(&s_stats, 0, sizeof(s_stats));
     pcm_resampler_reset(&s_rs);
     s_ring_ready = true;
@@ -227,7 +240,7 @@ bool usb_wired_route_poll(void)
     }
 
     const size_t frame_bytes_out = (out_bits == 24U) ? 6U : 4U;
-    const size_t out_cap = sizeof(s_out_buf) / frame_bytes_out;
+    const size_t out_cap = ((size_t)USB_WIRED_OUT_CAP * 6U) / frame_bytes_out;
     const size_t out_frames = pcm_resampler_process(&s_rs, s_in_buf, n, ring_bits,
                                                     in_rate, out_rate,
                                                     s_out_buf, out_bits, out_cap);

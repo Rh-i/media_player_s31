@@ -30,6 +30,7 @@
 #include "device/uart/uart_ext.h"
 #include "device/usb/uac2.h"
 #include "device/usb/usb_msc.h"
+#include "esp_attr.h"
 
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
@@ -247,7 +248,7 @@ static void media_sd_cmd(const char *line)
             console_out("ERR sd cat seek\r\n");
             return;
         }
-        static uint8_t buf[512];
+        static EXT_RAM_BSS_ATTR uint8_t buf[512];
         size_t n = fread(buf, 1U, (size_t)max_bytes, f);
         fclose(f);
         sd_card_unlock();
@@ -578,7 +579,7 @@ static void media_i2s_cmd(const char *line)
         const uint32_t rate = i2s_out_rate();
         const uint8_t bits = i2s_out_bits();
         const size_t total = (size_t)(((uint64_t)rate * (uint64_t)ms) / 1000ULL);
-        static int16_t buf[240U * 2U];
+        static EXT_RAM_BSS_ATTR int16_t buf[240U * 2U];
         const float step = 2.0f * 3.14159265f * (float)freq / (float)rate;
         float phase = 0.0f;
         size_t done = 0U;
@@ -628,9 +629,9 @@ static void media_i2s_cmd(const char *line)
             return;
         }
         const size_t total = (size_t)(((uint64_t)rate * (uint64_t)ms) / 1000ULL);
-        static int16_t write_buf[60U * 2U];
-        static uint8_t read24[60U * 6U];
-        static int16_t read16[60U * 2U];
+        static EXT_RAM_BSS_ATTR int16_t write_buf[60U * 2U];
+        static EXT_RAM_BSS_ATTR uint8_t read24[60U * 6U];
+        static EXT_RAM_BSS_ATTR int16_t read16[60U * 2U];
         const float step = 2.0f * 3.14159265f * 1000.0f / (float)rate;
         float phase = 0.0f;
         size_t written = 0U, received = 0U;

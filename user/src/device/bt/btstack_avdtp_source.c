@@ -28,6 +28,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 
+#include "esp_attr.h"
 #include "esp_system.h"
 #include "freertos/task.h"
 
@@ -431,9 +432,9 @@ static int link_key_db_get_logged(bd_addr_t addr, link_key_t link_key, link_key_
     return found;
 }
 
-static uint8_t s_sdp_a2dp_buf[150];
-static uint8_t s_sdp_avrcp_tg_buf[150];
-static uint8_t s_sdp_avrcp_ct_buf[150];
+static EXT_RAM_BSS_ATTR uint8_t s_sdp_a2dp_buf[150];
+static EXT_RAM_BSS_ATTR uint8_t s_sdp_avrcp_tg_buf[150];
+static EXT_RAM_BSS_ATTR uint8_t s_sdp_avrcp_ct_buf[150];
 
 /* USB UAC2 RX -> slot 池。16-bit 编码（SBC/AAC/AAC-ELD）把任意主机 rate
    在 ISR 里线性插值重采样到 codec rate；24-bit 主机 PCM 先截成 S16。
@@ -1192,7 +1193,21 @@ void set_usb_streaming(bool flag)
 
 bool check_is_streaming(void)
 {
-    return s_streaming;
+    if (!s_streaming)
+    {
+        return false;
+    }
+    /* 只处理当前选中的输出/输入：非蓝牙输出或非 USB 源未在播放时，
+       编码任务应休眠而不是空转轮询。USB 源保持原有静音保活行为。 */
+    if (audio_route_sink() != AUDIO_ROUTE_SINK_BT)
+    {
+        return false;
+    }
+    if (audio_route_source() == AUDIO_ROUTE_SOURCE_USB)
+    {
+        return true;
+    }
+    return audio_route_bt_input_active();
 }
 
 bool get_a2dp_connected_flag(void)

@@ -228,7 +228,8 @@ class SourceInvariantTests(unittest.TestCase):
         self.assertIn("sd_card_write_raw", msc)
         # USB 回调不得在 TinyUSB 任务里阻塞拿 SD 锁；用 bounce buffer + generation 防复位竞态。
         self.assertNotIn("sd_card_lock()", msc)
-        self.assertIn("s_io_buf[CFG_TUD_MSC_EP_BUFSIZE]", msc)
+        self.assertIn("s_io_buf", msc)
+        self.assertIn("MALLOC_CAP_SPIRAM", msc)
         self.assertIn("s_generation", msc)
         self.assertIn("SYNCHRONIZE CACHE", msc)
         self.assertIn("MODE SENSE(10)", msc)
@@ -316,6 +317,80 @@ class SourceInvariantTests(unittest.TestCase):
             "user/src/device/bt/codec/codec_pkt_pool.h"))
         self.assertIn("bytes(91136)", self.read(
             "user/tools/usbpods_webui/index.html"))
+
+    def test_sd_utf8_chinese_filenames(self) -> None:
+        cfg = self.read("sdkconfig.defaults.esp32s31")
+        self.assertIn("CONFIG_FATFS_API_ENCODING_UTF_8=y", cfg)
+        self.assertNotIn("CONFIG_FATFS_API_ENCODING_ANSI_OEM=y", cfg)
+        name = "且听风吟 - 鸣潮先约电台[万声弥新].flac"
+        path = "/sdcard/" + name
+        app = webui.App(None, demo=True)
+        app.sd["list_until"] = 1e12
+        app._parse_sd_ent(f"type=F size=196631493 path={path}")
+        self.assertEqual(app.sd["entries"], [{
+            "type": "F", "size": 196631493, "path": path}])
+        self.assertEqual(webui.App._normalize_sd_path(path), path)
+        html = self.read("user/tools/usbpods_webui/index.html")
+        self.assertIn("/\\.(aac|m4a|wav|flac|mp3)$/i", html)
+
+    def test_psram_memory_placement_and_shared_codec_stack(self) -> None:
+        cfg = self.read("sdkconfig.defaults.esp32s31")
+        self.assertIn("CONFIG_SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY=y", cfg)
+        self.assertNotIn("CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL=8192", cfg)
+        guard = self.read("cmake/verify_locked_config.cmake")
+        self.assertIn('usbpods_expect(SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY "ON")', guard)
+        tusb = self.read("user/src/device/usb/tusb_config.h")
+        self.assertIn("#define CFG_TUSB_MEM_SECTION EXT_RAM_BSS_ATTR", tusb)
+        self.assertIn('MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT', self.read(
+            "user/src/device/audio/media_io.c"))
+        for rel in ("user/src/device/audio/usb_wired_route.c",
+                    "user/src/device/audio/i2s_input_route.c",
+                    "user/src/device/bt/a2dp_slots.c",
+                    "user/src/device/bt/usbpods_asrc.c"):
+            self.assertIn("MALLOC_CAP_SPIRAM", self.read(rel))
+        hci = self.read("user/src/device/bt/hci_transport_esp32_vhci_s31.c")
+        self.assertIn("EXT_RAM_BSS_ATTR uint8_t hci_ringbuffer_storage", hci)
+        self.assertIn("EXT_RAM_BSS_ATTR uint8_t hci_packet_with_pre_buffer", hci)
+        # 5 个编码任务共用 16 KiB 内部栈（不迁 PSRAM）。
+        wake = self.read("user/src/device/bt/codec/codec_wake.c")
+        self.assertIn("CODEC_TASK_STACK_BYTES 16384U", wake)
+        self.assertIn("xTaskCreateStaticPinnedToCore", wake)
+        encoders = {
+            "codec_sbc.c": "sbc_encoder_task",
+            "codec_aac.c": "aac_encoder_task",
+            "codec_aaceld.c": "aaceld_encoder_task",
+            "codec_ldac.c": "ldac_encoder_task",
+            "codec_lhdc.c": "lhdc_encoder_task",
+        }
+        for name, fn in encoders.items():
+            src = self.read("user/src/device/bt/codec/" + name)
+            self.assertIn("codec_task_create", src)
+            self.assertIn("codec_task_delete", src)
+            self.assertNotIn(f"xTaskCreatePinnedToCore({fn}", src)
+        self.assertIn("xTaskCreatePinnedToCoreWithCaps", self.read(
+            "user/src/device/usb/usb_msc.c"))
+        app = self.read("user/main/app/app.cpp")
+        self.assertIn("create_task_prefer_psram(\n      status_led_task", app)
+        self.assertIn("xTaskCreatePinnedToCore(\n      settings_task", app)
+        self.assertIn("xTaskCreatePinnedToCore(\n      console_task", app)
+
+    def test_single_route_processing_gates(self) -> None:
+        # 只处理用户选择的输入/输出：未选中的 UAC2 丢弃；非 BT sink 或
+        # 非 USB 源未播放时蓝牙泵/编码任务停止；媒体任务优先级高于 USB。
+        uac2 = self.read("user/src/device/usb/uac2.c")
+        self.assertIn("audio_route_source() != AUDIO_ROUTE_SOURCE_USB", uac2)
+        self.assertIn("tud_audio_clear_ep_out_ff()", uac2)
+        bt = self.read("user/src/device/bt/btstack_avdtp_source.c")
+        gate = bt.split("bool check_is_streaming(void)", 1)[1].split("\n}", 1)[0]
+        self.assertIn("audio_route_sink() != AUDIO_ROUTE_SINK_BT", gate)
+        self.assertIn("audio_route_bt_input_active()", gate)
+        pump = self.read("user/src/device/bt/a2dp_pump.c")
+        for token in ("s_pump_active", "if (!check_is_streaming())",
+                      "audio_slot_request_flush(false)", "flush_codec_packets()"):
+            self.assertIn(token, pump)
+        app = self.read("user/main/app/app.cpp")
+        self.assertIn('media_task, "media"', app)
+        self.assertIn("kMediaTaskStackBytes / sizeof(StackType_t)),\n        nullptr, 8", app)
 
     def test_media_route_policy_and_m4a_sources(self) -> None:
         route = self.read("user/src/device/audio/audio_route.c")

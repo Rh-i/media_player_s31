@@ -382,13 +382,18 @@ bool usbpods_asrc_init(void)
         return false;
     }
     if (s_ring == NULL) {
-        s_ring = (int16_t *)heap_caps_malloc((size_t)ASRC_RING_FRAMES * 2U * sizeof(int16_t),
-                                             MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+        /* 仅 CPU 任务读写（无 DMA），优先 PSRAM，失败回退内部 RAM。 */
+        const size_t ring_bytes = (size_t)ASRC_RING_FRAMES * 2U * sizeof(int16_t);
+        s_ring = (int16_t *)heap_caps_malloc(ring_bytes, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+        if (s_ring == NULL) {
+            s_ring = (int16_t *)heap_caps_malloc(ring_bytes,
+                                                 MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+        }
         if (s_ring == NULL) {
             ESP_LOGE(TAG, "ring alloc failed");
             return false;
         }
-        memset(s_ring, 0, (size_t)ASRC_RING_FRAMES * 2U * sizeof(int16_t));
+        memset(s_ring, 0, ring_bytes);
     }
     if (s_out_mux == NULL) {
         s_out_mux = xSemaphoreCreateMutex();

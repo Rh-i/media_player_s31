@@ -26,16 +26,18 @@ bool media_io_open(media_io_t *io, const char *path)
     }
     io->fp = fp;
 
+    /* stdio 缓冲只由 CPU 读写，优先 PSRAM，避免播放时占用 16 KiB 内部
+       SRAM；PSRAM 不可用时再回退内部 DMA 内存。 */
     uint8_t *buf = (uint8_t *)heap_caps_aligned_alloc(
-        4U, MEDIA_IO_BUF_BYTES,
-        MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA | MALLOC_CAP_8BIT);
+        64U, MEDIA_IO_BUF_BYTES, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
     if (buf == NULL) {
         buf = (uint8_t *)heap_caps_aligned_alloc(
-            4U, MEDIA_IO_BUF_BYTES, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+            4U, MEDIA_IO_BUF_BYTES,
+            MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA | MALLOC_CAP_8BIT);
     }
     if (buf == NULL) {
         buf = (uint8_t *)heap_caps_aligned_alloc(
-            64U, MEDIA_IO_BUF_BYTES, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+            4U, MEDIA_IO_BUF_BYTES, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
     }
     if (buf != NULL) {
         if (setvbuf(fp, (char *)buf, _IOFBF, MEDIA_IO_BUF_BYTES) == 0) {

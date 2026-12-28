@@ -2,7 +2,7 @@
 
 ## 产品目标
 
-- 输入：microSD 本地播放（WAV / FLAC / MP3 / ADTS AAC / M4A AAC）、外部 I2S0+UART1、USB UAC2。
+- 输入：microSD 本地播放（WAV / FLAC / MP3 / ADTS AAC / M4A AAC，支持中文/Unicode 长文件名）、外部 I2S0+UART1、USB UAC2。
 - 输出：蓝牙 A2DP（SBC / AAC / AAC-ELD / LDAC，LHDC 可选编译）与有线 I2S1（最终主控板接 ES8389 内置耳放）。
 - HUSB 复合设备：UAC2 + CDC + HID + **USB MSC（SD 卡映射为 U 盘读卡器，可读写）**；开机异步自动挂载 SD 卡，Linux 主机识别为可移动磁盘并已实测挂载/读写（Windows/macOS 暂未适配验证）。
 - 最终主控板基于 **WT0132S31-S1**：2.4" QSPI AMOLED（RM690B0）、触摸、ES8389+模拟麦克风、RDA5807、RTC+QMI8658A、microSD、BQ24075RGTR、WS2812、拨轮编码器、SH1.0-10P（I2S0+UART1）、FUSB/HUSB。
@@ -15,7 +15,7 @@
 - 采样率策略：有线 I2S1 最高 192k/24；蓝牙最高 96k/24；只降不升，仅蓝牙 44.1k→48k 例外升采样；位深支持 24→16 降低和 16→24 填充。
 - 已实现路由命令：`route src usb|i2s|sd`、`route sink bt|wired`、`route fmt <auto|rate> <auto|16|24>`、`route stat`。
 - WebUI：概览/诊断/媒体三页；媒体路由总控、蓝牙编码面板、I2S+UART、SD 浏览、有线 I2S、手动折叠/持久化、重连按钮。
-- 已修复媒体缓冲/96k FLAC 播放杂音；LHDC 默认关闭（`CONFIG_USBPODS_ENABLE_LHDC=n`）节省内部 RAM；CPU0 负责 SD 解码、CPU1 负责音频输出/蓝牙任务。
+- 已修复媒体缓冲/96k FLAC 播放杂音；LHDC 默认关闭（`CONFIG_USBPODS_ENABLE_LHDC=n`）节省内部 RAM；CPU0 负责 SD 解码、CPU1 负责音频输出/蓝牙任务。内部 SRAM 进一步优化：TinyUSB、MSC、媒体 stdio、有线路由、PCM slot、ASRC/HCI 缓冲及低频任务栈迁 PSRAM，5 个编码任务共享 16KiB 内部栈。
 - 旋钮编码器交互和外部 I2S 真实源测试待补；最终主控板外设驱动（RM690B0/LVGL、触摸、ES8389、RDA5807、RTC、QMI8658A、BQ24075 等）未实现。
 
 ## 开发板测试引脚（WT9932S31-TINY，Kconfig 可改）
