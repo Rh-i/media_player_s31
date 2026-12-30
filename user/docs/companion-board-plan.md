@@ -5,8 +5,8 @@
 ## 主控板概览
 
 - 主控：WT0132S31-S1（ESP32-S31，64-pin）；原理图未标出的引脚不分配功能（NC/保留）。
-- 显示：2.4" AMOLED 450×600 RGB888，RM690B0 QSPI 4-lane。
-- 触摸：与 ES8389、RDA5807 共用 UPIIC。
+- 显示：2.4" AMOLED 450×600 RGB888，**RM690B0 QSPI 4-lane**（无 I2C 地址，使用 QSPI + 控制 GPIO）。
+- 触摸：与 ES8389、RDA5807M 共用 UPIIC。
 - 音频：ES8389 + 模拟麦克风（I2S1）。
 - 存储：microSD（SDIO + SD_CD）。
 - 时间/姿态：外部 RTC + QMI8658A（RTCIIC）。
@@ -23,7 +23,7 @@
 | 触摸复位/中断 | TOUCH_RST=GPIO2，TOUCH_INT=GPIO5 |
 | 显示控制 | AMOLED_EN=GPIO3，LCD_TE=GPIO4，LCD_RESX=GPIO8 |
 | QSPI | D3=GPIO9，CSX=GPIO10，D0=GPIO11，SCLK=GPIO12，D1=GPIO13，D2=GPIO14 |
-| UPIIC | SCL=GPIO6，SDA=GPIO7（ES8389+RDA5807+触摸） |
+| UPIIC | SCL=GPIO6，SDA=GPIO7（ES8389+RDA5807M+触摸） |
 | I2S1（ES8389+模拟麦） | MCLK=GPIO15，BCLK=GPIO16，LRCK=GPIO17，DOUT=GPIO18，DIN=GPIO19 |
 | microSD | D0–D3=GPIO20–23，CLK=GPIO24，CMD=GPIO25 |
 | USB1 FS/FUSB | USB1_DM=GPIO33，USB1_DP=GPIO34（模组 pin35/36） |
@@ -42,6 +42,7 @@
 
 ## QSPI 面板线序（RM690B0）
 
+- 控制器：**RM690B0**，QSPI 4-lane，450×600 RGB888；无 I2C 地址，使用 QSPI + 控制 GPIO（RESX/CSX/SCLK/D0–D3/TE/AMOLED_EN）。
 - 面板端 QSPI 数据脚：**GPIO11(DQ0)→pin18(SDI/RDX)、GPIO13(DQ1)→pin19(DCX)、GPIO14(DQ2)→pin23(D0)、GPIO9(DQ3)→pin24(D1)**；pin25/26 NC。
 - CSX=GPIO10→pin21；SCLK=GPIO12→pin20；RESX=GPIO8→pin15；TE=GPIO4→pin13；AMOLED_EN=GPIO3；TOUCH_RST=GPIO2；TOUCH_INT=GPIO5。
 - 亮度：RM690B0 命令 `0x51`，无背光 PWM；IM1=+3.3V/IM0=GND；51P FPC。
@@ -49,10 +50,20 @@
 
 ## 接口要点
 
-### UPIIC / RTCIIC
-- **UPIIC（GPIO6/7）**：ES8389 + RDA5807 + 屏幕触摸；具体地址/上拉以实际器件与原理图为准。
-- **RTCIIC（GPIO48/47）**：R21/R30 4.7k 上拉到 3V3；外部 RTC 读时间 + QMI8658A（0x6A/0x6B，SA0 strap，INT 未用）。
-- **I2S1**：GPIO15–19 → ES8389 + 模拟麦；ES8389 控制走 UPIIC。
+### UPIIC / RTCIIC 器件地址（7-bit）
+- **UPIIC（GPIO6/7）**：ES8389 + RDA5807M + 屏幕触摸。
+
+| 总线 | 器件 | 7-bit 地址 | 说明 |
+|---|---|---:|---|
+| UPIIC | ES8389 | **0x13** | 7-bit 地址格式 `00100xy`，`xy=AD1+AD0`；本板 AD1=1、AD0=1 → `0010011b`（8-bit 写地址 0x26） |
+| UPIIC | RDA5807M | **0x10** | `0010000b`（8-bit 写地址 0x20） |
+| UPIIC | 触摸屏 | **0x2C** | 7-bit，与 ES8389/RDA5807M 共用 UPIIC |
+| RTCIIC | 外部 RTC | **0x51** | 7-bit；R21/R30 4.7k 上拉到 3V3 |
+| RTCIIC | QMI8658A | **0x6A** | 原理图 ISA0=1；若 bring-up 无 ACK，核对 SA0/ISA0 电平与手册 0x6A/0x6B 映射 |
+
+- **RTCIIC（GPIO48/47）**：R21/R30 4.7k 上拉到 3V3；RTC=0x51，QMI8658A=0x6A（ISA0=1），QMI INT 未用。
+- **I2S1**：GPIO15–19 → ES8389 + 模拟麦；ES8389 控制走 UPIIC（地址 0x13）。
+- **代码侧器件表**：`user/src/bsp/board_devices.h`（含屏幕控制器描述），控制台 `i2c dev` / `i2c scan` 可查看/探测。
 
 ### SH1.0-10P（I2S0+UART1）
 | 脚 | 信号 | GPIO |

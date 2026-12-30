@@ -602,9 +602,39 @@ class SourceInvariantTests(unittest.TestCase):
             self.assertNotIn(stale, i2c_c)
         console = self.read("user/src/usbpods_console/console_cmd_periph.c")
         self.assertIn("I2C_SCAN", console)
+        self.assertIn("I2C_DEV", console)
+        self.assertIn("i2c dev", console)
         self.assertIn("0|1|all", console)
         self.assertIn("console_cmd_periph", self.read("user/src/usbpods_console/console.c"))
         self.assertIn("BOARD_I2S1_MCLK_GPIO", self.read("user/src/device/audio/i2s_out.c"))
+        # I2C 器件地址与 RM690B0 QSPI 屏幕描述集中定义在 board_devices.h。
+        devices = self.read("user/src/bsp/board_devices.h")
+        for token in ("BOARD_RTC_I2C_ADDR7             0x51U",
+                      "BOARD_QMI8658A_SA0_LEVEL        1U",
+                      "BOARD_QMI8658A_I2C_ADDR7        0x6AU",
+                      "BOARD_ES8389_I2C_ADDR7          0x13U",
+                      "BOARD_RDA5807M_I2C_ADDR7        0x10U",
+                      "BOARD_TOUCH_I2C_ADDR7           0x2CU",
+                      'BOARD_DISPLAY_CONTROLLER        "RM690B0"',
+                      'BOARD_DISPLAY_BUS               "QSPI"',
+                      "BOARD_DISPLAY_WIDTH             450U",
+                      "BOARD_DISPLAY_HEIGHT            600U"):
+            self.assertIn(token, devices)
+        i2c_c = self.read("user/src/device/periph/i2c_buses.c")
+        for token in ("media_i2c_known_devices", '"es8389"', '"rda5807m"',
+                      '"touch"', '"rtc"', '"qmi8658a"',
+                      "BOARD_ES8389_I2C_ADDR7", "BOARD_RDA5807M_I2C_ADDR7",
+                      "BOARD_TOUCH_I2C_ADDR7", "BOARD_RTC_I2C_ADDR7",
+                      "BOARD_QMI8658A_I2C_ADDR7"):
+            self.assertIn(token, i2c_c)
+        for doc in ("user/docs/companion-board-plan.md",
+                    "user/docs/porting-status.md", "README.md"):
+            text = self.read(doc)
+            for token in ("0x51", "0x6A", "0x13", "0x10", "0x2C", "RM690B0"):
+                self.assertIn(token, text)
+        self.assertIn("0x13", self.read("user/docs/porting-status.md"))
+        self.assertIn("RDA5807M", self.read("user/docs/porting-status.md"))
+        self.assertIn("QMI8658A", self.read("user/docs/porting-status.md"))
 
     def test_lhdc_rollback_boundaries(self) -> None:
         cfg = self.read("sdkconfig.defaults.esp32s31")

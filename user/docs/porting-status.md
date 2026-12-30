@@ -17,7 +17,7 @@
 完整表见 [pinout.xlsx](pinout.xlsx)，说明见 [companion-board-plan.md](companion-board-plan.md)。
 
 - 显示：RM690B0 QSPI；RESX=GPIO8，D3=GPIO9，CSX=GPIO10，D0=GPIO11，SCLK=GPIO12，D1=GPIO13，D2=GPIO14，TE=GPIO4，AMOLED_EN=GPIO3；面板 pin18/19/23/24→GPIO11/13/14/9，pin25/26 NC。
-- 触摸：TOUCH_RST=GPIO2，TOUCH_INT=GPIO5；UPIIC（GPIO6/7）=ES8389+RDA5807+触摸。
+- 触摸：TOUCH_RST=GPIO2，TOUCH_INT=GPIO5；UPIIC（GPIO6/7）=ES8389+RDA5807M+触摸。
 - 音频：I2S1=GPIO15–19（ES8389+模拟麦）；RTCIIC（GPIO48/47，4.7k 上拉 3V3）=RTC+QMI8658A。
 - 存储：SDIO=GPIO20–25，SD_CD=GPIO1。
 - 外部接口：SH1.0-10P（2×+5V 输入/2×GND）；I2S0=GPIO49–52，UART1=GPIO53/54。
@@ -39,9 +39,16 @@
 - 旧开发板测试引脚默认值已移除（LED=19、I2S1=43/44/45/MCLK35、UART=52/53、
   编码器=38/39/40 等不再出现在代码默认配置中）。
 
+## I2C 器件地址与屏幕控制器
+
+- **RTCIIC（GPIO48/47）**：外部 RTC **0x51**；QMI8658A **0x6A**（原理图 ISA0=1；无 ACK 时核对 SA0/ISA0 与手册映射）。
+- **UPIIC（GPIO6/7）**：ES8389 **0x13**（7-bit `00100xy`，AD1=1/AD0=1 → `0010011b`，8-bit 写 0x26）；RDA5807M **0x10**（`0010000b`，8-bit 写 0x20）；触摸屏 **0x2C**。
+- **屏幕**：驱动控制 **RM690B0 QSPI 4-lane**，450×600 RGB888；无 I2C 地址，使用 QSPI + 控制 GPIO（见 `user/src/bsp/board_pins.h`）。
+- 地址集中定义于 `user/src/bsp/board_devices.h`，`i2c_buses` 暴露预期器件表，控制台 `i2c dev` / `i2c` / `i2c scan` 可查看与探测。
+
 ## 尚未完成
 
 - 编码器交互映射（音量/切源/切输出/播放控制）。
 - 外部 I2S0 真实源与 UART1 协议联调。
-- 最终主控板外设驱动与界面：RM690B0/LVGL、触摸、ES8389、RDA5807、RTC、QMI8658A、BQ24075、WS2812/编码器交互。
+- 最终主控板外设驱动与界面：RM690B0/LVGL、触摸、ES8389、RDA5807M、RTC、QMI8658A、BQ24075、WS2812/编码器交互。
 - 蓝牙/UAC2 全 codec 回归、SD 异常/压力测试。

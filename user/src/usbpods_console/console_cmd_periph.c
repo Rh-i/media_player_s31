@@ -64,6 +64,17 @@ static const char *parse_hex(const char *p, unsigned long max, unsigned long *ou
     return end;
 }
 
+static void i2c_print_devices(void)
+{
+    size_t count = 0U;
+    const media_i2c_known_device_t *devs = media_i2c_known_devices(&count);
+    for (size_t i = 0U; i < count; ++i) {
+        console_printf("I2C_DEV bus=%d name=%s addr=0x%02X device=%s note=%s\r\n",
+                       (int)devs[i].bus, media_i2c_bus_name(devs[i].bus),
+                       (unsigned)devs[i].addr7, devs[i].name, devs[i].note);
+    }
+}
+
 static void i2c_print_bus_line(media_i2c_bus_t bus)
 {
     int scl = -1, sda = -1;
@@ -221,15 +232,21 @@ bool console_cmd_periph(const char *line)
         for (int b = 0; b < (int)MEDIA_I2C_BUS_COUNT; ++b) {
             i2c_print_bus_line((media_i2c_bus_t)b);
         }
-        console_out("usage: i2c scan [0|1|all] [speed_hz] | "
-                    "i2c get <bus> <addr_hex> <reg_hex> [len] | "
-                    "i2c set <bus> <addr_hex> <reg_hex> <byte_hex>...\r\n");
+        i2c_print_devices();
+        console_out("usage: i2c dev | scan [0|1|all] [speed_hz] | "
+                    "get <bus> <addr_hex> <reg_hex> [len] | "
+                    "set <bus> <addr_hex> <reg_hex> <byte_hex>...\r\n");
         return true;
     }
     if (strncmp(line, "i2c ", 4) != 0) {
         return false;
     }
     const char *sub = skip_spaces(line + 4);
+    if ((strncmp(sub, "dev", 3) == 0 &&
+         (sub[3] == '\0' || sub[3] == ' '))) {
+        i2c_print_devices();
+        return true;
+    }
     if (strncmp(sub, "scan", 4) == 0 &&
         (sub[4] == '\0' || sub[4] == ' ')) {
         i2c_scan_cmd(sub + 4);
@@ -245,6 +262,6 @@ bool console_cmd_periph(const char *line)
         i2c_set_cmd(sub + 3);
         return true;
     }
-    console_out("ERR i2c [scan|get|set]\r\n");
+    console_out("ERR i2c [dev|scan|get|set]\r\n");
     return true;
 }

@@ -165,7 +165,7 @@ void console_show_menu(void)
                   "  i2s loop <rate> <16|24> <ms>\r\n"
                   "  uart1 [init [baud]|send <text>|read [ms]|test <text>]\r\n"
                   "  enc [reset]\r\n"
-                  "  i2c [scan [0|1|all] [speed_hz] | get <bus> <addr_hex> <reg_hex> [len] | set <bus> <addr_hex> <reg_hex> <byte_hex>...]\r\n"
+                  "  i2c [dev | scan [0|1|all] [speed_hz] | get <bus> <addr_hex> <reg_hex> [len] | set <bus> <addr_hex> <reg_hex> <byte_hex>...]\r\n"
                   "  txpower auto|<dBm>\r\n"
                   "  disconnect\r\n"
                   "  vol <0-127> / volpct <0-100>\r\n  btmode  (unified; legacy args accepted)\r\n"

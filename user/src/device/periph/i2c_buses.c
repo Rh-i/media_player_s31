@@ -8,6 +8,7 @@
 
 #include <string.h>
 
+#include "bsp/board_devices.h"
 #include "bsp/board_pins.h"
 
 #include "driver/i2c_master.h"
@@ -42,6 +43,14 @@ static const int k_sda[MEDIA_I2C_BUS_COUNT] = {
     BOARD_RTCIIC_SDA_GPIO,
 };
 
+static const media_i2c_known_device_t k_devices[] = {
+    { MEDIA_I2C_BUS_UPIIC,  BOARD_ES8389_I2C_ADDR7,  "es8389",  "audio codec/amp; AD1=1 AD0=1" },
+    { MEDIA_I2C_BUS_UPIIC,  BOARD_RDA5807M_I2C_ADDR7, "rda5807m", "FM tuner" },
+    { MEDIA_I2C_BUS_UPIIC,  BOARD_TOUCH_I2C_ADDR7,    "touch",   "touch controller" },
+    { MEDIA_I2C_BUS_RTCIIC, BOARD_RTC_I2C_ADDR7,      "rtc",     "external RTC" },
+    { MEDIA_I2C_BUS_RTCIIC, BOARD_QMI8658A_I2C_ADDR7, "qmi8658a", "IMU; ISA0=1" },
+};
+
 static bool valid_bus(media_i2c_bus_t bus)
 {
     return (int)bus >= 0 && (int)bus < MEDIA_I2C_BUS_COUNT;
@@ -63,6 +72,14 @@ static uint32_t normalize_speed(uint32_t speed_hz)
 const char *media_i2c_bus_name(media_i2c_bus_t bus)
 {
     return valid_bus(bus) ? k_names[bus] : "invalid";
+}
+
+const media_i2c_known_device_t *media_i2c_known_devices(size_t *count)
+{
+    if (count != NULL) {
+        *count = sizeof(k_devices) / sizeof(k_devices[0]);
+    }
+    return k_devices;
 }
 
 void media_i2c_bus_pins(media_i2c_bus_t bus, int *scl, int *sda)

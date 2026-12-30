@@ -9,7 +9,7 @@ user/
 ├── main/            应用入口（user/main/app_main.cpp、app/app.cpp、board/board_init.cpp）
 ├── components/      BTstack / FDK-AAC / LDAC / LHDC 的 IDF 包装组件
 ├── src/
-│   ├── bsp/         状态灯（WS2812/RMT）、board_pins.h 最终主控板引脚表
+│   ├── bsp/         状态灯（WS2812/RMT）、board_pins.h 引脚表、board_devices.h 器件地址表
 │   ├── service/     日志、模式、设置、系统/内存/CPU 统计、audio_trace
 │   ├── device/      A2DP/BTstack 引擎、codec、UAC2、CDC、HCI VHCI
 │   ├── usbpods_console/  CDC 行命令控制台
