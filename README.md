@@ -66,6 +66,7 @@ idf.py -p /dev/serial/by-id/usb-Espressif_USB_JTAG_serial_debug_unit_*-if00 flas
 - [user/docs/companion-board-plan.md](user/docs/companion-board-plan.md)：主控板硬件方案摘要
 - [user/docs/product-plan.md](user/docs/product-plan.md)：需求与路由规划
 - [user/docs/porting-status.md](user/docs/porting-status.md)：当前移植/验证状态
+- [user/docs/usb-plan.md](user/docs/usb-plan.md)：USB 复合设备现状、DFU/OTA 规划与手柄输入方案调研
 - [user/docs/README.md](user/docs/README.md)：user/docs 索引
 - `user/src/bsp/board_pins.h`：代码侧统一引脚表（与 pinout.xlsx 同步，含未接入驱动的预留引脚）
 - `user/src/bsp/board_devices.h`：功能板 I2C 器件地址与 RM690B0 QSPI 屏幕描述

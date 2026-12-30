@@ -46,6 +46,18 @@
 - **屏幕**：驱动控制 **RM690B0 QSPI 4-lane**，450×600 RGB888；无 I2C 地址，使用 QSPI + 控制 GPIO（见 `user/src/bsp/board_pins.h`）。
 - 地址集中定义于 `user/src/bsp/board_devices.h`，`i2c_buses` 暴露预期器件表，控制台 `i2c dev` / `i2c` / `i2c scan` 可查看与探测。
 
+## USB 后续规划（已写入文档，尚未实现）
+
+- **USB DFU / DFU Runtime + OTA 复合接口**：在 HUSB `cafe:7015` 中增加 DFU 接口，应用内通过
+  控制台/WebUI/按键显式请求后进入，保留 FUSB `303a:1001` ROM 烧录/救砖；需先调整
+  `partitions.csv` OTA 分区、启用 TinyUSB DFU 类（`CFG_TUD_DFU`/`CFG_TUD_DFU_RUNTIME`）、
+  描述符/回调与镜像校验/回滚。当前未实现，仍是计划项。
+- **手柄 Host 方案（后续目标，当前不实现）**：独立掌机/模拟器方向规划为 HUSB HS OTG Host +
+  外部 5V/CC 改板；但当前功能板没有 USB Host 所需的 CC DFP/DRP + 5V VBUS 输出电路，本阶段
+  不做 Host 端口，HUSB 保持 Device 复合设备（UAC2/CDC/HID/MSC）。后续硬件改板后再实现 USB
+  Host/HID Host、Device↔Host 模式切换、2.4G 接收机/手柄输入映射、RM690B0/LVGL 与统一输入层；
+  详见 [usb-plan.md](usb-plan.md)。
+
 ## 尚未完成
 
 - 编码器交互映射（音量/切源/切输出/播放控制）。

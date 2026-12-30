@@ -11,7 +11,11 @@
 - 存储：microSD（SDIO + SD_CD）。
 - 时间/姿态：外部 RTC + QMI8658A（RTCIIC）。
 - 外部接口：SH1.0-10P（I2S0+UART1，2×+5V 输入、2×GND）。
-- USB：USB1 FS=FUSB USB Serial/JTAG；USB2 HS=HUSB 复合设备（UAC2+CDC+HID+USB MSC，SD 卡映射为 U 盘）。
+- USB：USB1 FS=FUSB USB Serial/JTAG；USB2 HS=HUSB 复合设备（UAC2+CDC+HID+USB MSC，SD 卡映射为 U 盘）；DFU/OTA 与手柄 Host 方案见 [usb-plan.md](usb-plan.md)。
+- USB 手柄方案（后续目标，当前不实现）：独立掌机/模拟器规划采用 **HUSB HS OTG Host + 外部 5V/CC 改板**；
+  当前功能板未设计 USB-C CC DFP/DRP 与 5V VBUS 输出电路，因此本阶段不做 Host 端口，HUSB 保持
+  Device 复合设备。后续改板需加入独立 5V VBUS 升压/开关/限流和 CC Host 角色，游戏模式下不接电脑、
+  不提供 UAC2/CDC/MSC/HID，FUSB 保留烧录/JTAG。
 - 电源/按键：BQ24075RGTR、WAKEPIN、拨轮编码器、WS2812。
 
 ## 引脚分配摘要
